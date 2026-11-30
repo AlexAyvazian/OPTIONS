@@ -163,6 +163,83 @@ describe("Benzinga provider", () => {
     expect(result.raw).toEqual(raw);
   });
 
+
+  it("fetches ticker earnings calendar events", async () => {
+    const event = {
+      ticker: "NVDA",
+      date: "2026-12-04",
+      time: "16:00:00",
+      eps_est: "1.31",
+      eps_prior: "1.12",
+      importance: 5,
+      date_confirmed: 1,
+    };
+    const raw = { earnings: [event] };
+    const fetchImpl = vi.fn(
+      async (_input: string | URL | Request, _init?: RequestInit) =>
+        new Response(JSON.stringify(raw), { status: 200 }),
+    );
+
+    const client = createBenzingaClient({
+      apiKey: "benzinga-key",
+      fetchImpl,
+      now: fixedNow,
+    });
+    const result = await client.getEarnings("NVDA", 50);
+
+    const [url] = fetchImpl.mock.calls[0];
+    const parsed = new URL(String(url));
+    expect(parsed.origin + parsed.pathname).toBe(
+      "https://api.benzinga.com/api/v2.1/calendar/earnings",
+    );
+    expect(parsed.searchParams.get("token")).toBe("benzinga-key");
+    expect(parsed.searchParams.get("parameters[tickers]")).toBe("NVDA");
+    expect(parsed.searchParams.get("page")).toBe("0");
+    expect(parsed.searchParams.get("pagesize")).toBe("50");
+    expect(parsed.searchParams.get("fields")).toBe("*");
+
+    expect(result.category).toBe("earnings-catalyst");
+    expect(result.data).toEqual([event]);
+    expect(result.raw).toEqual(raw);
+  });
+
+  it("fetches company guidance separately from earnings", async () => {
+    const guidance = {
+      ticker: "NVDA",
+      date: "2026-11-28",
+      period: "Q4",
+      revenue_guidance_min: "65000000000",
+      revenue_guidance_max: "67000000000",
+    };
+    const raw = { guidance: [guidance] };
+    const fetchImpl = vi.fn(
+      async (_input: string | URL | Request, _init?: RequestInit) =>
+        new Response(JSON.stringify(raw), { status: 200 }),
+    );
+
+    const client = createBenzingaClient({
+      apiKey: "benzinga-key",
+      fetchImpl,
+      now: fixedNow,
+    });
+    const result = await client.getGuidance("NVDA", 50);
+
+    const [url] = fetchImpl.mock.calls[0];
+    const parsed = new URL(String(url));
+    expect(parsed.origin + parsed.pathname).toBe(
+      "https://api.benzinga.com/api/v2.1/calendar/guidance",
+    );
+    expect(parsed.searchParams.get("token")).toBe("benzinga-key");
+    expect(parsed.searchParams.get("parameters[tickers]")).toBe("NVDA");
+    expect(parsed.searchParams.get("page")).toBe("0");
+    expect(parsed.searchParams.get("pagesize")).toBe("50");
+    expect(parsed.searchParams.get("fields")).toBe("*");
+
+    expect(result.category).toBe("guidance-catalyst");
+    expect(result.data).toEqual([guidance]);
+    expect(result.raw).toEqual(raw);
+  });
+
   it("requires an API key", () => {
     expect(() => createBenzingaClient({ apiKey: "   " })).toThrow(/API key/i);
   });
