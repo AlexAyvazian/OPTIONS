@@ -4,7 +4,11 @@ export type ProviderCategory =
   | "options-expirations"
   | "macro"
   | "filings"
-  | "fundamentals";
+  | "fundamentals"
+  | "news"
+  | "options-flow"
+  | "analyst-ratings"
+  | "price-targets";
 
 export interface ProviderEnvelope<T> {
   source: string;
