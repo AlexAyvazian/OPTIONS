@@ -96,6 +96,18 @@ describe("createTradingWorkspace", () => {
       bias: "bullish",
       conflict: false,
     });
+    expect(result.derived.livePrice).toMatchObject({
+      referencePrice: null,
+      sourceCount: 0,
+      agreement: "unavailable",
+    });
+    expect(result.derived.priceTarget).toMatchObject({
+      medianTarget: 225,
+      referencePrice: null,
+      upsidePct: null,
+      direction: "unavailable",
+      sourceCount: 1,
+    });
   });
 
   it("keeps successful provider analysis when another configured provider fails", async () => {
@@ -171,6 +183,8 @@ describe("createTradingWorkspace", () => {
     expect(result.snapshot.evidence).toEqual([]);
     expect(result.snapshot.failures).toEqual([]);
     expect(result.analysis.signals).toEqual([]);
+    expect(result.derived.livePrice.referencePrice).toBeNull();
+    expect(result.derived.priceTarget.medianTarget).toBeNull();
     expect(result.analysis.synthesis).toMatchObject({
       sources: [],
       bullishScore: 0,
