@@ -249,6 +249,43 @@ describe("buildEvidenceSnapshot", () => {
     );
   });
 
+
+  it("collects Alpaca SIP stock and OPRA option evidence independently", async () => {
+    const alpaca = {
+      getStockSnapshots: vi.fn(async () =>
+        envelope("Alpaca", "live-market", [
+          { symbol: "NVDA", latestTrade: { p: 190.12 } },
+        ]),
+      ),
+      getOptionChain: vi.fn(async () =>
+        envelope("Alpaca", "options-chain", [
+          { symbol: "NVDA261218C00200000", impliedVolatility: 0.42 },
+        ]),
+      ),
+    };
+
+    const result = await buildEvidenceSnapshot({
+      symbol: "NVDA",
+      expiration: "2026-12-18",
+      clients: { alpaca },
+      now: fixedNow,
+    });
+
+    expect(result.evidence.map((item) => item.category)).toEqual([
+      "live-market",
+      "options-chain",
+    ]);
+    expect(result.evidence.map((item) => item.source)).toEqual([
+      "Alpaca",
+      "Alpaca",
+    ]);
+    expect(alpaca.getStockSnapshots).toHaveBeenCalledWith(["NVDA"]);
+    expect(alpaca.getOptionChain).toHaveBeenCalledWith(
+      "NVDA",
+      "2026-12-18",
+    );
+  });
+
   it("requires a ticker symbol and does not silently create an empty workspace", async () => {
     await expect(
       buildEvidenceSnapshot({
