@@ -111,6 +111,7 @@ export function createAnalyzeHandler(
           providerStatus: workspace.providerStatus,
           snapshot: result.snapshot,
           analysis: result.analysis,
+          derived: result.derived,
         },
         200,
       );
