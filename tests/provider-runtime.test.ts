@@ -1,0 +1,102 @@
+import { describe, expect, it } from "vitest";
+import { createProviderRuntime } from "../src/config/provider-runtime.js";
+
+describe("createProviderRuntime", () => {
+  it("instantiates every currently supported provider when its credentials are present", () => {
+    const runtime = createProviderRuntime({
+      TRADIER_ACCESS_TOKEN: "tradier-secret",
+      FRED_API_KEY: "fred-secret",
+      SEC_USER_AGENT: "OptionGuard research@example.com",
+      UNUSUAL_WHALES_API_KEY: "uw-secret",
+      FMP_API_KEY: "fmp-secret",
+    });
+
+    expect(Object.keys(runtime.clients).sort()).toEqual([
+      "fmp",
+      "fred",
+      "sec",
+      "tradier",
+      "unusualWhales",
+    ]);
+
+    expect(runtime.status).toEqual([
+      {
+        id: "tradier",
+        name: "Tradier",
+        configured: true,
+        missing: [],
+      },
+      {
+        id: "unusualWhales",
+        name: "Unusual Whales",
+        configured: true,
+        missing: [],
+      },
+      {
+        id: "fmp",
+        name: "Financial Modeling Prep",
+        configured: true,
+        missing: [],
+      },
+      {
+        id: "fred",
+        name: "FRED",
+        configured: true,
+        missing: [],
+      },
+      {
+        id: "sec",
+        name: "SEC EDGAR",
+        configured: true,
+        missing: [],
+      },
+    ]);
+  });
+
+  it("creates only providers with complete configuration and reports missing variable names", () => {
+    const runtime = createProviderRuntime({
+      TRADIER_ACCESS_TOKEN: "token",
+      FRED_API_KEY: "   ",
+      SEC_USER_AGENT: "",
+    });
+
+    expect(Object.keys(runtime.clients)).toEqual(["tradier"]);
+    expect(runtime.status.find((item) => item.id === "tradier")).toMatchObject({
+      configured: true,
+      missing: [],
+    });
+    expect(runtime.status.find((item) => item.id === "fred")).toMatchObject({
+      configured: false,
+      missing: ["FRED_API_KEY"],
+    });
+    expect(runtime.status.find((item) => item.id === "sec")).toMatchObject({
+      configured: false,
+      missing: ["SEC_USER_AGENT"],
+    });
+    expect(
+      runtime.status.find((item) => item.id === "unusualWhales"),
+    ).toMatchObject({
+      configured: false,
+      missing: ["UNUSUAL_WHALES_API_KEY"],
+    });
+  });
+
+  it("never exposes credential values in provider status output", () => {
+    const secrets = {
+      TRADIER_ACCESS_TOKEN: "tradier-super-secret",
+      FRED_API_KEY: "fred-super-secret",
+      SEC_USER_AGENT: "OptionGuard private-contact@example.com",
+      UNUSUAL_WHALES_API_KEY: "uw-super-secret",
+      FMP_API_KEY: "fmp-super-secret",
+    };
+
+    const runtime = createProviderRuntime(secrets);
+    const serializedStatus = JSON.stringify(runtime.status);
+
+    expect(serializedStatus).not.toContain("tradier-super-secret");
+    expect(serializedStatus).not.toContain("fred-super-secret");
+    expect(serializedStatus).not.toContain("uw-super-secret");
+    expect(serializedStatus).not.toContain("fmp-super-secret");
+    expect(serializedStatus).not.toContain("private-contact@example.com");
+  });
+});
