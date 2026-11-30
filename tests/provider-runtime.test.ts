@@ -12,11 +12,13 @@ describe("createProviderRuntime", () => {
       SEC_USER_AGENT: "OptionGuard research@example.com",
       UNUSUAL_WHALES_API_KEY: "uw-secret",
       INTRINIO_API_KEY: "intrinio-secret",
+      BENZINGA_API_KEY: "benzinga-secret",
       FMP_API_KEY: "fmp-secret",
     });
 
     expect(Object.keys(runtime.clients).sort()).toEqual([
       "alpaca",
+      "benzinga",
       "fmp",
       "fred",
       "intrinio",
@@ -54,6 +56,12 @@ describe("createProviderRuntime", () => {
       {
         id: "intrinio",
         name: "Intrinio",
+        configured: true,
+        missing: [],
+      },
+      {
+        id: "benzinga",
+        name: "Benzinga",
         configured: true,
         missing: [],
       },
@@ -102,6 +110,10 @@ describe("createProviderRuntime", () => {
       configured: false,
       missing: ["INTRINIO_API_KEY"],
     });
+    expect(runtime.status.find((item) => item.id === "benzinga")).toMatchObject({
+      configured: false,
+      missing: ["BENZINGA_API_KEY"],
+    });
     expect(runtime.status.find((item) => item.id === "fred")).toMatchObject({
       configured: false,
       missing: ["FRED_API_KEY"],
@@ -128,6 +140,7 @@ describe("createProviderRuntime", () => {
       SEC_USER_AGENT: "OptionGuard private-contact@example.com",
       UNUSUAL_WHALES_API_KEY: "uw-super-secret",
       INTRINIO_API_KEY: "intrinio-super-secret",
+      BENZINGA_API_KEY: "benzinga-super-secret",
       FMP_API_KEY: "fmp-super-secret",
     };
 
@@ -141,6 +154,7 @@ describe("createProviderRuntime", () => {
     expect(serializedStatus).not.toContain("fred-super-secret");
     expect(serializedStatus).not.toContain("uw-super-secret");
     expect(serializedStatus).not.toContain("intrinio-super-secret");
+    expect(serializedStatus).not.toContain("benzinga-super-secret");
     expect(serializedStatus).not.toContain("fmp-super-secret");
     expect(serializedStatus).not.toContain("private-contact@example.com");
   });

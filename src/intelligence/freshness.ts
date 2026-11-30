@@ -68,6 +68,7 @@ const SOURCE_TIMESTAMP_KEYS: Record<string, Set<string>> = {
     "updated_at",
   ]),
   Intrinio: new Set(["timestamp"]),
+  Benzinga: new Set(["updated"]),
   "Unusual Whales": new Set([
     "created_at",
     "start_time",

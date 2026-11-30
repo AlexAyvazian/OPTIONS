@@ -110,6 +110,26 @@ describe("assessEvidenceFreshness", () => {
     expect(result.observedAt).toBe("2026-11-30T07:25:00.000Z");
   });
 
+
+  it("uses Benzinga updated epoch time for unusual-options freshness", () => {
+    const updated = Math.floor(Date.parse("2026-11-30T07:29:20.000Z") / 1000);
+    const result = assessEvidenceFreshness(
+      envelope("Benzinga", "options-flow", [
+        {
+          ticker: "NVDA",
+          sentiment: "BULLISH",
+          cost_basis: "450000",
+          updated,
+        },
+      ]),
+      now,
+    );
+
+    expect(result.status).toBe("fresh");
+    expect(result.observedAt).toBe("2026-11-30T07:29:20.000Z");
+    expect(result.ageMs).toBe(40000);
+  });
+
   it("marks realtime-sensitive evidence unknown when the provider event time is missing", () => {
     const result = assessEvidenceFreshness(
       envelope("Massive", "options-chain", [
