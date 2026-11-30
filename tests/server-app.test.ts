@@ -27,6 +27,12 @@ describe("createAppRequestHandler", () => {
     expect(html).toContain('id="derived-next-earnings"');
     expect(html).toContain('id="derived-earnings-risk"');
     expect(html).toContain('id="derived-guidance-date"');
+    expect(html).toContain('id="options-derived"');
+    expect(html).toContain('id="options-source-count"');
+    expect(html).toContain('id="options-median-spread"');
+    expect(html).toContain('id="options-pc-volume"');
+    expect(html).toContain('id="options-pc-oi"');
+    expect(html).toContain('id="options-source-list"');
   });
 
   it("serves browser assets with the expected content types", async () => {
@@ -50,6 +56,7 @@ describe("createAppRequestHandler", () => {
     expect(script).toContain("/api/analyze");
     expect(script).toContain("renderRawEvidence");
     expect(script).toContain("renderDerivedMarket");
+    expect(script).toContain("renderDerivedOptions");
     expect(script).toContain("derived-rsi-condition");
   });
 
