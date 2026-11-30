@@ -113,6 +113,77 @@ describe("deriveSignalsFromEvidence", () => {
     });
   });
 
+
+  it("derives Benzinga analyst consensus from source-reported rating distribution", () => {
+    const evidence = envelope("Benzinga", "analyst-ratings", [
+      {
+        consensus_rating: "BUY",
+        aggregate_ratings: {
+          strong_buy: 7,
+          buy: 12,
+          hold: 5,
+          sell: 2,
+          strong_sell: 0,
+        },
+        updated_at: "2026-11-30T07:58:00Z",
+      },
+    ]);
+
+    const signals = deriveSignalsFromEvidence([evidence]);
+
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toMatchObject({
+      source: "Benzinga",
+      category: "analyst-ratings",
+      direction: "bullish",
+      strength: 19 / 26,
+      confidence: 1,
+    });
+    expect(signals[0].raw).toEqual({
+      method: "source-reported analyst consensus",
+      evidence: evidence.data,
+    });
+  });
+
+  it("aggregates Benzinga source-reported unusual-options sentiment by cost basis", () => {
+    const evidence = envelope("Benzinga", "options-flow", [
+      {
+        ticker: "NVDA",
+        sentiment: "BULLISH",
+        cost_basis: "900000",
+        updated: Math.floor(Date.parse("2026-11-30T07:59:40Z") / 1000),
+      },
+      {
+        ticker: "NVDA",
+        sentiment: "BEARISH",
+        cost_basis: "300000",
+        updated: Math.floor(Date.parse("2026-11-30T07:59:35Z") / 1000),
+      },
+      {
+        ticker: "NVDA",
+        sentiment: "NEUTRAL",
+        cost_basis: "300000",
+        updated: Math.floor(Date.parse("2026-11-30T07:59:30Z") / 1000),
+      },
+    ]);
+
+    const signals = deriveSignalsFromEvidence([evidence]);
+
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toMatchObject({
+      source: "Benzinga",
+      category: "options-flow",
+      direction: "bullish",
+      strength: 0.5,
+      confidence: 0.8,
+      timestamp: "2026-11-30T07:59:40.000Z",
+    });
+    expect(signals[0].raw).toEqual({
+      method: "source-reported sentiment weighted by cost_basis",
+      evidence: evidence.data,
+    });
+  });
+
   it("does not manufacture directional signals from raw market or option-chain evidence", () => {
     const signals = deriveSignalsFromEvidence([
       envelope("Alpaca", "live-market", [
