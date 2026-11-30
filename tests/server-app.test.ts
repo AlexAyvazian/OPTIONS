@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import { createAppRequestHandler } from "../src/server/app.js";
+
+const fixedNow = () => new Date("2026-11-30T10:00:00.000Z");
+
+describe("createAppRequestHandler", () => {
+  it("serves the OptionGuard application shell", async () => {
+    const handler = createAppRequestHandler({}, { now: fixedNow });
+    const response = await handler(
+      new Request("https://optionguard.test/"),
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toContain("text/html");
+
+    const html = await response.text();
+    expect(html).toContain("OptionGuard");
+    expect(html).toContain("Multi-Source Trading Intelligence");
+    expect(html).toContain('id="analysis-form"');
+    expect(html).toContain('id="analysis-results"');
+    expect(html).toContain('id="raw-evidence"');
+  });
+
+  it("serves browser assets with the expected content types", async () => {
+    const handler = createAppRequestHandler({}, { now: fixedNow });
+
+    const cssResponse = await handler(
+      new Request("https://optionguard.test/styles.css"),
+    );
+    expect(cssResponse.status).toBe(200);
+    expect(cssResponse.headers.get("content-type")).toContain("text/css");
+    expect(await cssResponse.text()).toContain(".signal-meter");
+
+    const jsResponse = await handler(
+      new Request("https://optionguard.test/app.js"),
+    );
+    expect(jsResponse.status).toBe(200);
+    expect(jsResponse.headers.get("content-type")).toContain(
+      "text/javascript",
+    );
+    const script = await jsResponse.text();
+    expect(script).toContain("/api/analyze");
+    expect(script).toContain("renderRawEvidence");
+  });
+
+  it("exposes a health endpoint", async () => {
+    const handler = createAppRequestHandler({}, { now: fixedNow });
+    const response = await handler(
+      new Request("https://optionguard.test/health"),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      status: "ok",
+      service: "optionguard",
+    });
+  });
+
+  it("delegates /api/analyze to the analysis API", async () => {
+    const handler = createAppRequestHandler({}, { now: fixedNow });
+    const response = await handler(
+      new Request(
+        "https://optionguard.test/api/analyze?symbol=SPY",
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.request).toEqual({ symbol: "SPY" });
+    expect(body.analysis.synthesis.bias).toBe("neutral");
+  });
+
+  it("returns JSON 404 for unknown routes", async () => {
+    const handler = createAppRequestHandler({}, { now: fixedNow });
+    const response = await handler(
+      new Request("https://optionguard.test/not-a-route"),
+    );
+
+    expect(response.status).toBe(404);
+    expect(await response.json()).toEqual({
+      error: "not found",
+    });
+  });
+});

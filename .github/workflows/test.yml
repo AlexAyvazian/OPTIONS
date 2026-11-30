@@ -18,3 +18,21 @@ jobs:
       - run: npm install
       - run: npm run typecheck
       - run: npm test
+      - run: npm run build
+      - name: Smoke-test production server
+        run: |
+          PORT=3210 node dist/server/node.js &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+
+          ready=0
+          for attempt in {1..20}; do
+            if curl --fail --silent http://127.0.0.1:3210/health | grep -q '"status":"ok"'; then
+              ready=1
+              break
+            fi
+            sleep 0.25
+          done
+
+          test "$ready" -eq 1
+          curl --fail --silent http://127.0.0.1:3210/ | grep -q "Multi-Source Trading Intelligence"
