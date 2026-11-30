@@ -1,0 +1,157 @@
+import { describe, expect, it, vi } from "vitest";
+import { buildEvidenceSnapshot } from "../src/intelligence/evidence-snapshot.js";
+import { ProviderHttpError } from "../src/providers/http.js";
+import type { ProviderEnvelope } from "../src/providers/types.js";
+
+const fixedNow = () => new Date("2026-11-30T06:40:00Z");
+
+const envelope = <T>(
+  source: string,
+  category: ProviderEnvelope<T>["category"],
+  data: T,
+): ProviderEnvelope<T> => ({
+  source,
+  category,
+  retrievedAt: "2026-11-30T06:39:00.000Z",
+  data,
+  raw: { source, category, data },
+});
+
+describe("buildEvidenceSnapshot", () => {
+  it("collects source-labeled evidence across live market, options, macro, filings, and fundamentals", async () => {
+    const tradier = {
+      getQuotes: vi.fn(async () =>
+        envelope("Tradier", "live-market", [{ symbol: "AAPL", last: 278.85 }]),
+      ),
+      getOptionExpirations: vi.fn(async () =>
+        envelope("Tradier", "options-expirations", [
+          { date: "2026-12-18", expiration_type: "standard" },
+        ]),
+      ),
+      getOptionChain: vi.fn(async () =>
+        envelope("Tradier", "options-chain", [
+          { symbol: "AAPL261218C00300000", strike: 300 },
+        ]),
+      ),
+    };
+    const fred = {
+      getObservations: vi.fn(async (seriesId: string) =>
+        envelope("FRED", "macro", [{ seriesId, value: 4.05 }]),
+      ),
+    };
+    const sec = {
+      getSubmissions: vi.fn(async () =>
+        envelope("SEC EDGAR", "filings", { cik: "320193" }),
+      ),
+      getCompanyFacts: vi.fn(async () =>
+        envelope("SEC EDGAR", "fundamentals", { entityName: "Apple Inc." }),
+      ),
+    };
+
+    const result = await buildEvidenceSnapshot({
+      symbol: " aapl ",
+      expiration: "2026-12-18",
+      macroSeries: ["DGS10", "VIXCLS"],
+      cik: 320193,
+      clients: { tradier, fred, sec },
+      now: fixedNow,
+    });
+
+    expect(result.symbol).toBe("AAPL");
+    expect(result.generatedAt).toBe("2026-11-30T06:40:00.000Z");
+    expect(result.failures).toEqual([]);
+    expect(result.evidence.map((item) => item.category)).toEqual([
+      "live-market",
+      "options-expirations",
+      "options-chain",
+      "macro",
+      "macro",
+      "filings",
+      "fundamentals",
+    ]);
+    expect(result.evidence.map((item) => item.source)).toEqual([
+      "Tradier",
+      "Tradier",
+      "Tradier",
+      "FRED",
+      "FRED",
+      "SEC EDGAR",
+      "SEC EDGAR",
+    ]);
+
+    expect(tradier.getQuotes).toHaveBeenCalledWith(["AAPL"], true);
+    expect(tradier.getOptionExpirations).toHaveBeenCalledWith("AAPL");
+    expect(tradier.getOptionChain).toHaveBeenCalledWith(
+      "AAPL",
+      "2026-12-18",
+      true,
+    );
+    expect(fred.getObservations).toHaveBeenNthCalledWith(1, "DGS10", {
+      limit: 20,
+      sortOrder: "desc",
+    });
+    expect(fred.getObservations).toHaveBeenNthCalledWith(2, "VIXCLS", {
+      limit: 20,
+      sortOrder: "desc",
+    });
+    expect(sec.getSubmissions).toHaveBeenCalledWith(320193);
+    expect(sec.getCompanyFacts).toHaveBeenCalledWith(320193);
+  });
+
+  it("keeps successful evidence when one provider operation fails", async () => {
+    const tradier = {
+      getQuotes: vi.fn(async () =>
+        envelope("Tradier", "live-market", [{ symbol: "NVDA", last: 190 }]),
+      ),
+      getOptionExpirations: vi.fn(async () =>
+        envelope("Tradier", "options-expirations", [{ date: "2026-12-18" }]),
+      ),
+      getOptionChain: vi.fn(async () => {
+        throw new ProviderHttpError({
+          source: "Tradier",
+          status: 503,
+          statusText: "Service Unavailable",
+          body: { error: "temporary" },
+        });
+      }),
+    };
+    const fred = {
+      getObservations: vi.fn(async () =>
+        envelope("FRED", "macro", [{ date: "2026-11-27", value: 4.05 }]),
+      ),
+    };
+
+    const result = await buildEvidenceSnapshot({
+      symbol: "NVDA",
+      expiration: "2026-12-18",
+      macroSeries: ["DGS10"],
+      clients: { tradier, fred },
+      now: fixedNow,
+    });
+
+    expect(result.evidence.map((item) => item.category)).toEqual([
+      "live-market",
+      "options-expirations",
+      "macro",
+    ]);
+    expect(result.failures).toEqual([
+      {
+        source: "Tradier",
+        operation: "option-chain",
+        message:
+          "Tradier request failed with HTTP 503 Service Unavailable",
+        status: 503,
+      },
+    ]);
+  });
+
+  it("requires a ticker symbol and does not silently create an empty workspace", async () => {
+    await expect(
+      buildEvidenceSnapshot({
+        symbol: "   ",
+        clients: {},
+        now: fixedNow,
+      }),
+    ).rejects.toThrow(/symbol/i);
+  });
+});
