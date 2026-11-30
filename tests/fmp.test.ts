@@ -128,8 +128,8 @@ describe("FMP provider", () => {
     expect(houseUrl.pathname).toBe("/stable/house-trades");
     expect(houseUrl.searchParams.get("symbol")).toBe("NVDA");
 
-    expect(senate.category).toBe("government-trades");
-    expect(house.category).toBe("government-trades");
+    expect(senate.category).toBe("senate-trades");
+    expect(house.category).toBe("house-trades");
     expect(senate.data).toEqual(senateRaw);
     expect(house.data).toEqual(houseRaw);
   });
