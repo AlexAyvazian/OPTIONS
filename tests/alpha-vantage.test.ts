@@ -99,8 +99,18 @@ describe("Alpha Vantage provider", () => {
 
     expect(result.category).toBe("technical-indicator");
     expect(result.data).toEqual([
-      { timestamp: "2026-11-30T08:40:00.000Z", rsi: 68.5 },
-      { timestamp: "2026-11-30T08:35:00.000Z", rsi: 66.2 },
+      {
+        timestamp: "2026-11-30T08:40:00.000Z",
+        providerTimestamp: "2026-11-30 08:40",
+        timeZone: "UTC",
+        rsi: 68.5,
+      },
+      {
+        timestamp: "2026-11-30T08:35:00.000Z",
+        providerTimestamp: "2026-11-30 08:35",
+        timeZone: "UTC",
+        rsi: 66.2,
+      },
     ]);
     expect(result.raw).toEqual(raw);
   });
