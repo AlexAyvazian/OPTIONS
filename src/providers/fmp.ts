@@ -24,6 +24,21 @@ export interface FmpClient {
   getPriceTargetConsensus(
     symbol: string,
   ): Promise<ProviderEnvelope<JsonRecord[]>>;
+  getInsiderTrades(
+    symbol: string,
+    limit?: number,
+  ): Promise<ProviderEnvelope<JsonRecord[]>>;
+  getInsiderStatistics(
+    symbol: string,
+  ): Promise<ProviderEnvelope<JsonRecord[]>>;
+  getSenateTrades(
+    symbol: string,
+    limit?: number,
+  ): Promise<ProviderEnvelope<JsonRecord[]>>;
+  getHouseTrades(
+    symbol: string,
+    limit?: number,
+  ): Promise<ProviderEnvelope<JsonRecord[]>>;
 }
 
 function required(name: string, value: string): string {
@@ -47,7 +62,13 @@ export function createFmpClient(options: FmpClientOptions): FmpClient {
 
   const fetchRows = async (
     path: string,
-    category: "news" | "analyst-ratings" | "price-targets",
+    category:
+      | "news"
+      | "analyst-ratings"
+      | "price-targets"
+      | "insider-trades"
+      | "insider-statistics"
+      | "government-trades",
     params: Record<string, string>,
   ): Promise<ProviderEnvelope<JsonRecord[]>> => {
     const url = new URL(`${baseUrl}${path}`);
@@ -90,6 +111,38 @@ export function createFmpClient(options: FmpClientOptions): FmpClient {
     getPriceTargetConsensus(symbol) {
       return fetchRows("/stable/price-target-consensus", "price-targets", {
         symbol: required("Symbol", symbol),
+      });
+    },
+
+    getInsiderTrades(symbol, limit = 100) {
+      return fetchRows("/stable/insider-trading/search", "insider-trades", {
+        symbol: required("Symbol", symbol),
+        page: "0",
+        limit: String(limit),
+      });
+    },
+
+    getInsiderStatistics(symbol) {
+      return fetchRows(
+        "/stable/insider-trading/statistics",
+        "insider-statistics",
+        { symbol: required("Symbol", symbol) },
+      );
+    },
+
+    getSenateTrades(symbol, limit = 100) {
+      return fetchRows("/stable/senate-trades", "government-trades", {
+        symbol: required("Symbol", symbol),
+        page: "0",
+        limit: String(limit),
+      });
+    },
+
+    getHouseTrades(symbol, limit = 100) {
+      return fetchRows("/stable/house-trades", "government-trades", {
+        symbol: required("Symbol", symbol),
+        page: "0",
+        limit: String(limit),
       });
     },
   };
