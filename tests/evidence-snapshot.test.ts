@@ -347,6 +347,16 @@ describe("buildEvidenceSnapshot", () => {
           { ticker: "NVDA", sentiment: "BULLISH", cost_basis: "450000", updated: 1796026440 },
         ]),
       ),
+      getEarnings: vi.fn(async () =>
+        envelope("Benzinga", "earnings-catalyst", [
+          { ticker: "NVDA", date: "2026-12-04", time: "16:00:00" },
+        ]),
+      ),
+      getGuidance: vi.fn(async () =>
+        envelope("Benzinga", "guidance-catalyst", [
+          { ticker: "NVDA", date: "2026-11-28", period: "Q4" },
+        ]),
+      ),
     };
 
     const result = await buildEvidenceSnapshot({
@@ -360,8 +370,12 @@ describe("buildEvidenceSnapshot", () => {
       "analyst-ratings",
       "analyst-ratings",
       "options-flow",
+      "earnings-catalyst",
+      "guidance-catalyst",
     ]);
     expect(result.evidence.map((item) => item.source)).toEqual([
+      "Benzinga",
+      "Benzinga",
       "Benzinga",
       "Benzinga",
       "Benzinga",
@@ -371,6 +385,8 @@ describe("buildEvidenceSnapshot", () => {
     expect(benzinga.getConsensusRatings).toHaveBeenCalledWith("NVDA");
     expect(benzinga.getRatings).toHaveBeenCalledWith("NVDA", 100);
     expect(benzinga.getOptionActivity).toHaveBeenCalledWith("NVDA", 100);
+    expect(benzinga.getEarnings).toHaveBeenCalledWith("NVDA", 50);
+    expect(benzinga.getGuidance).toHaveBeenCalledWith("NVDA", 50);
   });
 
 
