@@ -82,7 +82,7 @@ describe("deriveOwnershipActivity", () => {
 
   it("summarizes House and Senate disclosures separately", () => {
     const result = deriveOwnershipActivity([
-      envelope("government-trades", [
+      envelope("senate-trades", [
         {
           transactionDate: "2026-11-05",
           disclosureDate: "2026-11-25",
@@ -98,7 +98,7 @@ describe("deriveOwnershipActivity", () => {
           district: "",
         },
       ]),
-      envelope("government-trades", [
+      envelope("house-trades", [
         {
           transactionDate: "2026-11-10",
           disclosureDate: "2026-11-27",
