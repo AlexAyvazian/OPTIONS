@@ -108,6 +108,44 @@ describe("createTradingWorkspace", () => {
       direction: "unavailable",
       sourceCount: 1,
     });
+    expect(result.ownership).toEqual({
+      insider: {
+        source: null,
+        recordCount: 0,
+        purchaseCount: 0,
+        saleCount: 0,
+        purchasedShares: 0,
+        soldShares: 0,
+        purchaseValue: 0,
+        saleValue: 0,
+        latestTransactionDate: null,
+        latestFilingDate: null,
+        statistics: null,
+      },
+      government: {
+        source: null,
+        senate: {
+          recordCount: 0,
+          purchaseCount: 0,
+          saleCount: 0,
+          latestTransactionDate: null,
+          latestDisclosureDate: null,
+        },
+        house: {
+          recordCount: 0,
+          purchaseCount: 0,
+          saleCount: 0,
+          latestTransactionDate: null,
+          latestDisclosureDate: null,
+        },
+        combined: {
+          recordCount: 0,
+          purchaseCount: 0,
+          saleCount: 0,
+          latestDisclosureDate: null,
+        },
+      },
+    });
     expect(result.options).toEqual({
       sources: [],
       crossSource: {
