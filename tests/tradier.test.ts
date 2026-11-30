@@ -75,6 +75,33 @@ describe("Tradier provider", () => {
     expect(result.data).toEqual([option]);
   });
 
+  it("fetches valid option expirations before chain lookup", async () => {
+    const raw = {
+      expirations: {
+        expiration: [
+          { date: "2026-12-18", contract_size: 100, expiration_type: "standard" },
+          { date: "2026-12-24", contract_size: 100, expiration_type: "weeklys" },
+        ],
+      },
+    };
+    const fetchImpl = vi.fn(async () =>
+      new Response(JSON.stringify(raw), { status: 200 }),
+    );
+
+    const client = createTradierClient({ accessToken: "token", fetchImpl, now: fixedNow });
+    const result = await client.getOptionExpirations("AAPL");
+
+    const [url] = fetchImpl.mock.calls[0];
+    const parsed = new URL(String(url));
+    expect(parsed.pathname).toBe("/v1/markets/options/expirations");
+    expect(parsed.searchParams.get("symbol")).toBe("AAPL");
+    expect(parsed.searchParams.get("includeAllRoots")).toBe("false");
+    expect(parsed.searchParams.get("contractSize")).toBe("true");
+    expect(parsed.searchParams.get("expirationType")).toBe("true");
+    expect(result.category).toBe("options-expirations");
+    expect(result.data).toEqual(raw.expirations.expiration);
+  });
+
   it("returns an empty list for an empty Tradier option-chain response", async () => {
     const fetchImpl = vi.fn(async () =>
       new Response(JSON.stringify({ options: null }), { status: 200 }),
