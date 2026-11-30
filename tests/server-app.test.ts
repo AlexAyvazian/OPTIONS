@@ -22,6 +22,8 @@ describe("createAppRequestHandler", () => {
     expect(html).toContain('id="derived-market"');
     expect(html).toContain('id="derived-reference-price"');
     expect(html).toContain('id="derived-target-upside"');
+    expect(html).toContain('id="derived-rsi"');
+    expect(html).toContain('id="derived-rsi-condition"');
   });
 
   it("serves browser assets with the expected content types", async () => {
@@ -45,6 +47,7 @@ describe("createAppRequestHandler", () => {
     expect(script).toContain("/api/analyze");
     expect(script).toContain("renderRawEvidence");
     expect(script).toContain("renderDerivedMarket");
+    expect(script).toContain("derived-rsi-condition");
   });
 
   it("exposes a health endpoint", async () => {
