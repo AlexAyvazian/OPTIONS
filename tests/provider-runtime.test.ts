@@ -64,12 +64,6 @@ describe("createProviderRuntime", () => {
         missing: [],
       },
       {
-        id: "alphaVantage",
-        name: "Alpha Vantage",
-        configured: true,
-        missing: [],
-      },
-      {
         id: "benzinga",
         name: "Benzinga",
         configured: true,
@@ -78,6 +72,12 @@ describe("createProviderRuntime", () => {
       {
         id: "finnhub",
         name: "Finnhub",
+        configured: true,
+        missing: [],
+      },
+      {
+        id: "alphaVantage",
+        name: "Alpha Vantage",
         configured: true,
         missing: [],
       },
