@@ -63,17 +63,83 @@ function feedRows(raw: any): JsonRecord[] {
     : [];
 }
 
-function normalizeAlphaTimestamp(value: string): string | null {
-  const match = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})$/.exec(value);
+function extractTimeZone(raw: any): string | null {
+  const meta = raw?.["Meta Data"];
+  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return null;
+
+  for (const [key, value] of Object.entries(meta as Record<string, unknown>)) {
+    if (
+      key.toLowerCase().includes("time zone") &&
+      typeof value === "string" &&
+      value.trim()
+    ) {
+      return value.trim();
+    }
+  }
+
+  return null;
+}
+
+function wallClockToIso(value: string, timeZone: string): string | null {
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?$/.exec(
+      value,
+    );
   if (!match) return null;
 
-  const [, year, month, day, hour, minute] = match;
-  const iso = `${year}-${month}-${day}T${hour}:${minute}:00.000Z`;
-  return Number.isFinite(Date.parse(iso)) ? iso : null;
+  const [, year, month, day, hour, minute, second = "00"] = match;
+  const desiredUtc = Date.UTC(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour),
+    Number(minute),
+    Number(second),
+  );
+
+  let candidate = desiredUtc;
+
+  try {
+    const formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hourCycle: "h23",
+    });
+
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const parts = Object.fromEntries(
+        formatter
+          .formatToParts(new Date(candidate))
+          .filter((part) => part.type !== "literal")
+          .map((part) => [part.type, part.value]),
+      );
+
+      const representedAsUtc = Date.UTC(
+        Number(parts.year),
+        Number(parts.month) - 1,
+        Number(parts.day),
+        Number(parts.hour),
+        Number(parts.minute),
+        Number(parts.second),
+      );
+
+      candidate += desiredUtc - representedAsUtc;
+    }
+  } catch {
+    return null;
+  }
+
+  return new Date(candidate).toISOString();
 }
 
 function rsiRows(raw: any): JsonRecord[] {
   const block = raw?.["Technical Analysis: RSI"];
+  const timeZone = extractTimeZone(raw);
   if (!block || typeof block !== "object" || Array.isArray(block)) return [];
 
   return Object.entries(block as Record<string, unknown>)
@@ -90,20 +156,33 @@ function rsiRows(raw: any): JsonRecord[] {
             ? Number(rawRsi)
             : NaN;
 
-      const iso = timestamp.includes("T")
-        ? timestamp
-        : timestamp.replace(" ", "T") + ":00.000Z";
-      const parsed = Date.parse(iso);
+      const normalizedTimestamp =
+        timeZone == null ? null : wallClockToIso(timestamp, timeZone);
 
-      if (!Number.isFinite(rsi) || !Number.isFinite(parsed)) return null;
+      if (!Number.isFinite(rsi)) return null;
 
       return {
-        timestamp: new Date(parsed).toISOString(),
+        ...(normalizedTimestamp ? { timestamp: normalizedTimestamp } : {}),
+        providerTimestamp: timestamp,
+        ...(timeZone ? { timeZone } : {}),
         rsi,
       };
     })
-    .filter((row): row is { timestamp: string; rsi: number } => row != null)
-    .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp));
+    .filter(
+      (
+        row,
+      ): row is {
+        timestamp?: string;
+        providerTimestamp: string;
+        timeZone?: string;
+        rsi: number;
+      } => row != null,
+    )
+    .sort((a, b) => {
+      const aTime = a.timestamp ? Date.parse(a.timestamp) : 0;
+      const bTime = b.timestamp ? Date.parse(b.timestamp) : 0;
+      return bTime - aTime;
+    });
 }
 
 export function createAlphaVantageClient(
