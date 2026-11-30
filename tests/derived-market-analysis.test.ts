@@ -181,6 +181,97 @@ describe("deriveMarketAnalysis", () => {
     });
   });
 
+
+  it("derives imminent earnings timing risk from the next Benzinga event", () => {
+    const result = deriveMarketAnalysis(
+      [
+        envelope("Benzinga", "earnings-catalyst", [
+          {
+            ticker: "NVDA",
+            date: "2026-12-04",
+            time: "16:00:00",
+            date_confirmed: 1,
+            importance: 5,
+          },
+          {
+            ticker: "NVDA",
+            date: "2026-10-01",
+            time: "16:00:00",
+          },
+        ]),
+      ],
+      { now: new Date("2026-11-30T12:00:00.000Z") },
+    );
+
+    expect(result.catalysts.earnings).toEqual({
+      source: "Benzinga",
+      date: "2026-12-04",
+      time: "16:00:00",
+      daysUntil: 4,
+      risk: "imminent",
+      confirmed: true,
+    });
+  });
+
+  it("labels farther earnings as near or clear and leaves missing events unavailable", () => {
+    const near = deriveMarketAnalysis(
+      [
+        envelope("Benzinga", "earnings-catalyst", [
+          { date: "2026-12-20", time: "08:00:00", date_confirmed: 0 },
+        ]),
+      ],
+      { now: new Date("2026-11-30T12:00:00.000Z") },
+    );
+    expect(near.catalysts.earnings).toMatchObject({
+      daysUntil: 20,
+      risk: "near",
+      confirmed: false,
+    });
+
+    const clear = deriveMarketAnalysis(
+      [
+        envelope("Benzinga", "earnings-catalyst", [
+          { date: "2027-01-15", time: "16:00:00" },
+        ]),
+      ],
+      { now: new Date("2026-11-30T12:00:00.000Z") },
+    );
+    expect(clear.catalysts.earnings).toMatchObject({
+      daysUntil: 46,
+      risk: "clear",
+    });
+
+    const unavailable = deriveMarketAnalysis([], {
+      now: new Date("2026-11-30T12:00:00.000Z"),
+    });
+    expect(unavailable.catalysts.earnings).toEqual({
+      source: null,
+      date: null,
+      time: null,
+      daysUntil: null,
+      risk: "unavailable",
+      confirmed: null,
+    });
+  });
+
+  it("reports latest guidance metadata without deriving bullish or bearish direction", () => {
+    const result = deriveMarketAnalysis(
+      [
+        envelope("Benzinga", "guidance-catalyst", [
+          { ticker: "NVDA", date: "2026-11-28", period: "Q4" },
+          { ticker: "NVDA", date: "2026-08-20", period: "Q3" },
+        ]),
+      ],
+      { now: new Date("2026-11-30T12:00:00.000Z") },
+    );
+
+    expect(result.catalysts.guidance).toEqual({
+      source: "Benzinga",
+      latestDate: "2026-11-28",
+      recordCount: 2,
+    });
+  });
+
   it("ignores nonpositive and nonnumeric market values", () => {
     const result = deriveMarketAnalysis([
       envelope("Tradier", "live-market", [{ last: 0 }]),
