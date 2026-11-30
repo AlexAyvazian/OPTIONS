@@ -24,6 +24,23 @@ interface AlpacaEvidenceClient {
   ): Promise<ProviderEnvelope<unknown>>;
 }
 
+interface AlphaVantageEvidenceClient {
+  getNewsSentiment(
+    symbol: string,
+    timeFrom: string,
+    limit?: number,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getRsi(
+    symbol: string,
+    options?: {
+      interval?: string;
+      timePeriod?: number;
+      seriesType?: "close" | "open" | "high" | "low";
+      entitlement?: "realtime" | "delayed";
+    },
+  ): Promise<ProviderEnvelope<unknown>>;
+}
+
 interface MassiveEvidenceClient {
   getStockSnapshot(
     symbol: string,
@@ -146,6 +163,7 @@ interface FmpEvidenceClient {
 export interface EvidenceSnapshotClients {
   tradier?: TradierEvidenceClient;
   alpaca?: AlpacaEvidenceClient;
+  alphaVantage?: AlphaVantageEvidenceClient;
   massive?: MassiveEvidenceClient;
   fred?: FredEvidenceClient;
   sec?: SecEvidenceClient;
@@ -257,6 +275,33 @@ export async function buildEvidenceSnapshot(
         run: () => alpaca.getOptionChain(symbol, expiration),
       });
     }
+  }
+
+  if (request.clients.alphaVantage) {
+    const alphaVantage = request.clients.alphaVantage;
+    const alphaTimeFromDate = new Date(generatedAt.getTime() - 24 * 60 * 60 * 1000);
+    const alphaTimeFrom = alphaTimeFromDate
+      .toISOString()
+      .replace(/[-:]/g, "")
+      .slice(0, 13);
+
+    tasks.push({
+      source: "Alpha Vantage",
+      operation: "news-sentiment",
+      run: () => alphaVantage.getNewsSentiment(symbol, alphaTimeFrom, 50),
+    });
+
+    tasks.push({
+      source: "Alpha Vantage",
+      operation: "rsi:5min",
+      run: () =>
+        alphaVantage.getRsi(symbol, {
+          interval: "5min",
+          timePeriod: 14,
+          seriesType: "close",
+          entitlement: "realtime",
+        }),
+    });
   }
 
   if (request.clients.massive) {
