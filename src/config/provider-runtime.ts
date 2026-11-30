@@ -90,21 +90,6 @@ export function createProviderRuntime(
     });
   }
 
-  const alphaVantageApiKey = value(env, "ALPHA_VANTAGE_API_KEY");
-  status.push({
-    id: "alphaVantage",
-    name: "Alpha Vantage",
-    configured: Boolean(alphaVantageApiKey),
-    missing: alphaVantageApiKey ? [] : ["ALPHA_VANTAGE_API_KEY"],
-  });
-  if (alphaVantageApiKey) {
-    clients.alphaVantage = createAlphaVantageClient({
-      apiKey: alphaVantageApiKey,
-      fetchImpl: options.fetchImpl,
-      now: options.now,
-    });
-  }
-
   const massiveApiKey = value(env, "MASSIVE_API_KEY");
   status.push({
     id: "massive",
@@ -175,6 +160,21 @@ export function createProviderRuntime(
   if (finnhubApiKey) {
     clients.finnhub = createFinnhubClient({
       apiKey: finnhubApiKey,
+      fetchImpl: options.fetchImpl,
+      now: options.now,
+    });
+  }
+
+  const alphaVantageApiKey = value(env, "ALPHA_VANTAGE_API_KEY");
+  status.push({
+    id: "alphaVantage",
+    name: "Alpha Vantage",
+    configured: Boolean(alphaVantageApiKey),
+    missing: alphaVantageApiKey ? [] : ["ALPHA_VANTAGE_API_KEY"],
+  });
+  if (alphaVantageApiKey) {
+    clients.alphaVantage = createAlphaVantageClient({
+      apiKey: alphaVantageApiKey,
       fetchImpl: options.fetchImpl,
       now: options.now,
     });
