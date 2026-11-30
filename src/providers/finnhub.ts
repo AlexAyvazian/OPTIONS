@@ -26,6 +26,17 @@ export interface FinnhubClient {
   getPriceTarget(
     symbol: string,
   ): Promise<ProviderEnvelope<JsonRecord[]>>;
+  getAggregateIndicator(
+    symbol: string,
+    resolution: string,
+  ): Promise<ProviderEnvelope<JsonRecord[]>>;
+  getSupportResistance(
+    symbol: string,
+    resolution: string,
+  ): Promise<ProviderEnvelope<JsonRecord[]>>;
+  getNewsSentiment(
+    symbol: string,
+  ): Promise<ProviderEnvelope<JsonRecord[]>>;
 }
 
 function required(name: string, value: string): string {
@@ -132,6 +143,39 @@ export function createFinnhubClient(
       return request(
         "/stock/price-target",
         "price-targets",
+        { symbol: ticker(symbol) },
+        objectRow,
+      );
+    },
+
+    getAggregateIndicator(symbol, resolution) {
+      return request(
+        "/scan/technical-indicator",
+        "technical-analysis",
+        {
+          symbol: ticker(symbol),
+          resolution: required("Resolution", resolution),
+        },
+        objectRow,
+      );
+    },
+
+    getSupportResistance(symbol, resolution) {
+      return request(
+        "/scan/support-resistance",
+        "support-resistance",
+        {
+          symbol: ticker(symbol),
+          resolution: required("Resolution", resolution),
+        },
+        objectRow,
+      );
+    },
+
+    getNewsSentiment(symbol) {
+      return request(
+        "/news-sentiment",
+        "news-sentiment",
         { symbol: ticker(symbol) },
         objectRow,
       );
