@@ -54,13 +54,33 @@ function assertPayload(raw: unknown): void {
   }
 }
 
-function feedRows(raw: any): JsonRecord[] {
-  return Array.isArray(raw?.feed)
-    ? raw.feed.filter(
-        (item: unknown): item is JsonRecord =>
-          Boolean(item) && typeof item === "object" && !Array.isArray(item),
-      )
-    : [];
+function feedRows(raw: any, requestedTicker: string): JsonRecord[] {
+  if (!Array.isArray(raw?.feed)) return [];
+
+  return raw.feed
+    .filter(
+      (item: unknown): item is JsonRecord =>
+        Boolean(item) && typeof item === "object" && !Array.isArray(item),
+    )
+    .map((item) => {
+      const tickerSentiment = Array.isArray(item.ticker_sentiment)
+        ? item.ticker_sentiment.filter((entry: unknown) => {
+            if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
+              return false;
+            }
+            const ticker = (entry as Record<string, unknown>).ticker;
+            return (
+              typeof ticker === "string" &&
+              ticker.trim().toUpperCase() === requestedTicker
+            );
+          })
+        : [];
+
+      return {
+        ...item,
+        ticker_sentiment: tickerSentiment,
+      };
+    });
 }
 
 function extractTimeZone(raw: any): string | null {
@@ -216,9 +236,10 @@ export function createAlphaVantageClient(
 
   return {
     async getNewsSentiment(symbol, timeFrom, limit = 50) {
+      const requestedTicker = ticker(symbol);
       const raw = await get({
         function: "NEWS_SENTIMENT",
-        tickers: ticker(symbol),
+        tickers: requestedTicker,
         time_from: required("time_from", timeFrom),
         sort: "LATEST",
         limit: String(limit),
@@ -228,7 +249,7 @@ export function createAlphaVantageClient(
         source: SOURCE,
         category: "news-sentiment",
         retrievedAt: now().toISOString(),
-        data: feedRows(raw),
+        data: feedRows(raw, requestedTicker),
         raw,
       };
     },
