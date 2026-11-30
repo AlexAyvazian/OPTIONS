@@ -1,0 +1,250 @@
+import { synthesizeSignals } from "../core/synthesize.js";
+import type {
+  RawSignal,
+  SignalDirection,
+  SynthesisResult,
+} from "../core/types.js";
+import type { ProviderEnvelope } from "../providers/types.js";
+import {
+  partitionDecisionEvidence,
+  type EvidenceFreshness,
+  type RejectedDecisionEvidence,
+} from "./freshness.js";
+
+export interface EvidenceAnalysis {
+  decisionEvidence: ProviderEnvelope<unknown>[];
+  rejectedRealtime: RejectedDecisionEvidence[];
+  freshness: EvidenceFreshness[];
+  signals: RawSignal[];
+  synthesis: SynthesisResult;
+}
+
+function rows(evidence: ProviderEnvelope<unknown>): Record<string, unknown>[] {
+  return Array.isArray(evidence.data)
+    ? evidence.data.filter(
+        (item): item is Record<string, unknown> =>
+          Boolean(item) && typeof item === "object" && !Array.isArray(item),
+      )
+    : [];
+}
+
+function finiteNonNegative(value: unknown): number {
+  const numberValue =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim()
+        ? Number(value)
+        : 0;
+
+  return Number.isFinite(numberValue) && numberValue >= 0
+    ? numberValue
+    : 0;
+}
+
+function analystDirection(consensus: unknown): SignalDirection | null {
+  if (typeof consensus !== "string") return null;
+
+  const value = consensus.trim().toLowerCase();
+
+  if (
+    value === "strong buy" ||
+    value === "buy" ||
+    value === "outperform" ||
+    value === "overweight"
+  ) {
+    return "bullish";
+  }
+
+  if (
+    value === "sell" ||
+    value === "strong sell" ||
+    value === "underperform" ||
+    value === "underweight"
+  ) {
+    return "bearish";
+  }
+
+  if (
+    value === "hold" ||
+    value === "neutral" ||
+    value === "equal weight" ||
+    value === "equal-weight"
+  ) {
+    return "neutral";
+  }
+
+  return null;
+}
+
+function deriveFmpAnalystSignal(
+  evidence: ProviderEnvelope<unknown>,
+): RawSignal | null {
+  if (
+    evidence.source !== "Financial Modeling Prep" ||
+    evidence.category !== "analyst-ratings"
+  ) {
+    return null;
+  }
+
+  const first = rows(evidence)[0];
+  if (!first) return null;
+
+  const direction = analystDirection(first.consensus);
+  if (!direction) return null;
+
+  const strongBuy = finiteNonNegative(first.strongBuy);
+  const buy = finiteNonNegative(first.buy);
+  const hold = finiteNonNegative(first.hold);
+  const sell = finiteNonNegative(first.sell);
+  const strongSell = finiteNonNegative(first.strongSell);
+  const total = strongBuy + buy + hold + sell + strongSell;
+
+  if (total <= 0) return null;
+
+  let strength: number;
+
+  if (direction === "bullish") {
+    strength = (strongBuy + buy) / total;
+  } else if (direction === "bearish") {
+    strength = (sell + strongSell) / total;
+  } else {
+    strength = hold / total;
+  }
+
+  return {
+    source: evidence.source,
+    category: evidence.category,
+    direction,
+    strength,
+    confidence: 1,
+    timestamp: evidence.retrievedAt,
+    raw: {
+      method: "source-reported analyst consensus",
+      evidence: evidence.data,
+    },
+  };
+}
+
+function intrinioDirection(sentiment: unknown): SignalDirection | null {
+  if (typeof sentiment !== "string") return null;
+
+  const value = sentiment.trim().toLowerCase();
+  if (value === "bullish") return "bullish";
+  if (value === "bearish") return "bearish";
+  if (value === "neutral") return "neutral";
+  return null;
+}
+
+function timestampMs(value: unknown): number | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function deriveIntrinioFlowSignal(
+  evidence: ProviderEnvelope<unknown>,
+): RawSignal | null {
+  if (
+    evidence.source !== "Intrinio" ||
+    evidence.category !== "options-flow"
+  ) {
+    return null;
+  }
+
+  let bullish = 0;
+  let bearish = 0;
+  let neutral = 0;
+  let latestTimestampMs: number | null = null;
+
+  for (const row of rows(evidence)) {
+    const direction = intrinioDirection(row.sentiment);
+    if (!direction) continue;
+
+    const value = finiteNonNegative(row.total_value);
+    if (value <= 0) continue;
+
+    if (direction === "bullish") bullish += value;
+    if (direction === "bearish") bearish += value;
+    if (direction === "neutral") neutral += value;
+
+    const parsedTimestamp = timestampMs(row.timestamp);
+    if (
+      parsedTimestamp != null &&
+      (latestTimestampMs == null || parsedTimestamp > latestTimestampMs)
+    ) {
+      latestTimestampMs = parsedTimestamp;
+    }
+  }
+
+  const directional = bullish + bearish;
+  const total = directional + neutral;
+
+  if (total <= 0 || directional <= 0) return null;
+
+  const direction: SignalDirection =
+    bullish > bearish
+      ? "bullish"
+      : bearish > bullish
+        ? "bearish"
+        : "neutral";
+
+  const strength =
+    direction === "neutral"
+      ? 0
+      : Math.abs(bullish - bearish) / directional;
+  const confidence = directional / total;
+
+  return {
+    source: evidence.source,
+    category: evidence.category,
+    direction,
+    strength,
+    confidence,
+    timestamp:
+      latestTimestampMs == null
+        ? evidence.retrievedAt
+        : new Date(latestTimestampMs).toISOString(),
+    raw: {
+      method: "source-reported sentiment weighted by total_value",
+      evidence: evidence.data,
+    },
+  };
+}
+
+export function deriveSignalsFromEvidence(
+  evidence: ProviderEnvelope<unknown>[],
+): RawSignal[] {
+  const signals: RawSignal[] = [];
+
+  for (const item of evidence) {
+    const fmpAnalyst = deriveFmpAnalystSignal(item);
+    if (fmpAnalyst) {
+      signals.push(fmpAnalyst);
+      continue;
+    }
+
+    const intrinioFlow = deriveIntrinioFlowSignal(item);
+    if (intrinioFlow) {
+      signals.push(intrinioFlow);
+    }
+  }
+
+  return signals;
+}
+
+export function analyzeEvidence(
+  evidence: ProviderEnvelope<unknown>[],
+  now: Date = new Date(),
+): EvidenceAnalysis {
+  const partition = partitionDecisionEvidence(evidence, now);
+  const signals = deriveSignalsFromEvidence(partition.eligible);
+  const synthesis = synthesizeSignals(signals);
+
+  return {
+    decisionEvidence: partition.eligible,
+    rejectedRealtime: partition.rejected,
+    freshness: partition.freshness,
+    signals,
+    synthesis,
+  };
+}
