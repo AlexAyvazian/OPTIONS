@@ -7,6 +7,7 @@ describe("createProviderRuntime", () => {
       TRADIER_ACCESS_TOKEN: "tradier-secret",
       ALPACA_API_KEY_ID: "alpaca-key",
       ALPACA_API_SECRET: "alpaca-secret",
+      MASSIVE_API_KEY: "massive-secret",
       FRED_API_KEY: "fred-secret",
       SEC_USER_AGENT: "OptionGuard research@example.com",
       UNUSUAL_WHALES_API_KEY: "uw-secret",
@@ -19,6 +20,7 @@ describe("createProviderRuntime", () => {
       "fmp",
       "fred",
       "intrinio",
+      "massive",
       "sec",
       "tradier",
       "unusualWhales",
@@ -34,6 +36,12 @@ describe("createProviderRuntime", () => {
       {
         id: "alpaca",
         name: "Alpaca",
+        configured: true,
+        missing: [],
+      },
+      {
+        id: "massive",
+        name: "Massive",
         configured: true,
         missing: [],
       },
@@ -86,6 +94,10 @@ describe("createProviderRuntime", () => {
       configured: false,
       missing: ["ALPACA_API_KEY_ID", "ALPACA_API_SECRET"],
     });
+    expect(runtime.status.find((item) => item.id === "massive")).toMatchObject({
+      configured: false,
+      missing: ["MASSIVE_API_KEY"],
+    });
     expect(runtime.status.find((item) => item.id === "intrinio")).toMatchObject({
       configured: false,
       missing: ["INTRINIO_API_KEY"],
@@ -111,6 +123,7 @@ describe("createProviderRuntime", () => {
       TRADIER_ACCESS_TOKEN: "tradier-super-secret",
       ALPACA_API_KEY_ID: "alpaca-key-super-secret",
       ALPACA_API_SECRET: "alpaca-secret-super-secret",
+      MASSIVE_API_KEY: "massive-super-secret",
       FRED_API_KEY: "fred-super-secret",
       SEC_USER_AGENT: "OptionGuard private-contact@example.com",
       UNUSUAL_WHALES_API_KEY: "uw-super-secret",
@@ -124,6 +137,7 @@ describe("createProviderRuntime", () => {
     expect(serializedStatus).not.toContain("tradier-super-secret");
     expect(serializedStatus).not.toContain("alpaca-key-super-secret");
     expect(serializedStatus).not.toContain("alpaca-secret-super-secret");
+    expect(serializedStatus).not.toContain("massive-super-secret");
     expect(serializedStatus).not.toContain("fred-super-secret");
     expect(serializedStatus).not.toContain("uw-super-secret");
     expect(serializedStatus).not.toContain("intrinio-super-secret");
