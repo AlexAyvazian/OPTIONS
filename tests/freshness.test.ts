@@ -78,6 +78,23 @@ describe("assessEvidenceFreshness", () => {
     expect(result.observedAt).toBe("2026-11-30T07:29:50.000Z");
   });
 
+
+  it("uses Finnhub quote epoch seconds for live-market freshness", () => {
+    const quoteTime = Math.floor(
+      Date.parse("2026-11-30T07:29:55.000Z") / 1000,
+    );
+    const result = assessEvidenceFreshness(
+      envelope("Finnhub", "live-market", [
+        { symbol: "NVDA", c: 190.12, t: quoteTime },
+      ]),
+      now,
+    );
+
+    expect(result.status).toBe("fresh");
+    expect(result.observedAt).toBe("2026-11-30T07:29:55.000Z");
+    expect(result.ageMs).toBe(5000);
+  });
+
   it("uses Intrinio unusual-activity timestamps for options-flow freshness", () => {
     const result = assessEvidenceFreshness(
       envelope("Intrinio", "options-flow", [
