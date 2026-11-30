@@ -84,6 +84,24 @@ interface IntrinioEvidenceClient {
   ): Promise<ProviderEnvelope<unknown>>;
 }
 
+interface BenzingaEvidenceClient {
+  getNews(
+    symbol: string,
+    pageSize?: number,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getConsensusRatings(
+    symbol: string,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getRatings(
+    symbol: string,
+    pageSize?: number,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getOptionActivity(
+    symbol: string,
+    pageSize?: number,
+  ): Promise<ProviderEnvelope<unknown>>;
+}
+
 interface FmpEvidenceClient {
   getStockNews(
     symbol: string,
@@ -105,6 +123,7 @@ export interface EvidenceSnapshotClients {
   sec?: SecEvidenceClient;
   unusualWhales?: UnusualWhalesEvidenceClient;
   intrinio?: IntrinioEvidenceClient;
+  benzinga?: BenzingaEvidenceClient;
   fmp?: FmpEvidenceClient;
 }
 
@@ -271,6 +290,34 @@ export async function buildEvidenceSnapshot(
         run: () => intrinio.getOptionChain(symbol, expiration),
       });
     }
+  }
+
+  if (request.clients.benzinga) {
+    const benzinga = request.clients.benzinga;
+
+    tasks.push({
+      source: "Benzinga",
+      operation: "news",
+      run: () => benzinga.getNews(symbol, 50),
+    });
+
+    tasks.push({
+      source: "Benzinga",
+      operation: "consensus-ratings",
+      run: () => benzinga.getConsensusRatings(symbol),
+    });
+
+    tasks.push({
+      source: "Benzinga",
+      operation: "ratings",
+      run: () => benzinga.getRatings(symbol, 100),
+    });
+
+    tasks.push({
+      source: "Benzinga",
+      operation: "option-activity",
+      run: () => benzinga.getOptionActivity(symbol, 100),
+    });
   }
 
   if (request.clients.fmp) {
