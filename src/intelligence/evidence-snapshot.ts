@@ -166,6 +166,21 @@ interface FmpEvidenceClient {
   getPriceTargetConsensus(
     symbol: string,
   ): Promise<ProviderEnvelope<unknown>>;
+  getInsiderTrades(
+    symbol: string,
+    limit?: number,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getInsiderStatistics(
+    symbol: string,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getSenateTrades(
+    symbol: string,
+    limit?: number,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getHouseTrades(
+    symbol: string,
+    limit?: number,
+  ): Promise<ProviderEnvelope<unknown>>;
 }
 
 export interface EvidenceSnapshotClients {
@@ -484,6 +499,30 @@ export async function buildEvidenceSnapshot(
       source: "Financial Modeling Prep",
       operation: "price-target-consensus",
       run: () => fmp.getPriceTargetConsensus(symbol),
+    });
+
+    tasks.push({
+      source: "Financial Modeling Prep",
+      operation: "insider-trades",
+      run: () => fmp.getInsiderTrades(symbol, 100),
+    });
+
+    tasks.push({
+      source: "Financial Modeling Prep",
+      operation: "insider-statistics",
+      run: () => fmp.getInsiderStatistics(symbol),
+    });
+
+    tasks.push({
+      source: "Financial Modeling Prep",
+      operation: "senate-trades",
+      run: () => fmp.getSenateTrades(symbol, 100),
+    });
+
+    tasks.push({
+      source: "Financial Modeling Prep",
+      operation: "house-trades",
+      run: () => fmp.getHouseTrades(symbol, 100),
     });
   }
 

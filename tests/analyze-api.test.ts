@@ -42,6 +42,15 @@ describe("createAnalyzeHandler", () => {
           );
         }
 
+        if (
+          url.pathname === "/stable/insider-trading/search" ||
+          url.pathname === "/stable/insider-trading/statistics" ||
+          url.pathname === "/stable/senate-trades" ||
+          url.pathname === "/stable/house-trades"
+        ) {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+
         throw new Error(`Unexpected URL: ${url.toString()}`);
       },
     );
@@ -87,6 +96,13 @@ describe("createAnalyzeHandler", () => {
       direction: "unavailable",
       sourceCount: 1,
     });
+    expect(body.ownership.government.combined).toEqual({
+      recordCount: 0,
+      purchaseCount: 0,
+      saleCount: 0,
+      latestDisclosureDate: null,
+    });
+    expect(body.ownership.insider.recordCount).toBe(0);
     expect(body.options).toEqual({
       sources: [],
       crossSource: {

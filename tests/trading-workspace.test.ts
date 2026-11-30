@@ -54,6 +54,15 @@ describe("createTradingWorkspace", () => {
           );
         }
 
+        if (
+          url.pathname === "/stable/insider-trading/search" ||
+          url.pathname === "/stable/insider-trading/statistics" ||
+          url.pathname === "/stable/senate-trades" ||
+          url.pathname === "/stable/house-trades"
+        ) {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+
         throw new Error(`Unexpected URL: ${url.toString()}`);
       },
     );
@@ -78,9 +87,13 @@ describe("createTradingWorkspace", () => {
       "news",
       "analyst-ratings",
       "price-targets",
+      "insider-trades",
+      "insider-statistics",
+      "senate-trades",
+      "house-trades",
     ]);
 
-    expect(result.analysis.decisionEvidence).toHaveLength(3);
+    expect(result.analysis.decisionEvidence).toHaveLength(7);
     expect(result.analysis.signals).toHaveLength(1);
     expect(result.analysis.signals[0]).toMatchObject({
       source: "Financial Modeling Prep",
@@ -107,6 +120,44 @@ describe("createTradingWorkspace", () => {
       upsidePct: null,
       direction: "unavailable",
       sourceCount: 1,
+    });
+    expect(result.ownership).toEqual({
+      insider: {
+        source: "Financial Modeling Prep",
+        recordCount: 0,
+        purchaseCount: 0,
+        saleCount: 0,
+        purchasedShares: 0,
+        soldShares: 0,
+        purchaseValue: 0,
+        saleValue: 0,
+        latestTransactionDate: null,
+        latestFilingDate: null,
+        statistics: null,
+      },
+      government: {
+        source: null,
+        senate: {
+          recordCount: 0,
+          purchaseCount: 0,
+          saleCount: 0,
+          latestTransactionDate: null,
+          latestDisclosureDate: null,
+        },
+        house: {
+          recordCount: 0,
+          purchaseCount: 0,
+          saleCount: 0,
+          latestTransactionDate: null,
+          latestDisclosureDate: null,
+        },
+        combined: {
+          recordCount: 0,
+          purchaseCount: 0,
+          saleCount: 0,
+          latestDisclosureDate: null,
+        },
+      },
     });
     expect(result.options).toEqual({
       sources: [],
@@ -153,6 +204,15 @@ describe("createTradingWorkspace", () => {
         }
 
         if (url.pathname === "/stable/price-target-consensus") {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+
+        if (
+          url.pathname === "/stable/insider-trading/search" ||
+          url.pathname === "/stable/insider-trading/statistics" ||
+          url.pathname === "/stable/senate-trades" ||
+          url.pathname === "/stable/house-trades"
+        ) {
           return new Response(JSON.stringify([]), { status: 200 });
         }
 

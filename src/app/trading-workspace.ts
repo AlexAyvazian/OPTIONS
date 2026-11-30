@@ -17,6 +17,10 @@ import {
   type DerivedOptionsAnalysis,
 } from "../intelligence/derived-options-analysis.js";
 import {
+  deriveOwnershipActivity,
+  type OwnershipActivityAnalysis,
+} from "../intelligence/derived-ownership-activity.js";
+import {
   buildEvidenceSnapshot,
   type EvidenceSnapshot,
 } from "../intelligence/evidence-snapshot.js";
@@ -33,6 +37,7 @@ export interface TradingWorkspaceResult {
   analysis: EvidenceAnalysis;
   derived: DerivedMarketAnalysis;
   options: DerivedOptionsAnalysis;
+  ownership: OwnershipActivityAnalysis;
 }
 
 export interface TradingWorkspace {
@@ -74,12 +79,16 @@ export function createTradingWorkspace(
         analysis.decisionEvidence,
         derived.livePrice.referencePrice,
       );
+      const ownership = deriveOwnershipActivity(
+        analysis.decisionEvidence,
+      );
 
       return {
         snapshot,
         analysis,
         derived,
         options,
+        ownership,
       };
     },
   };

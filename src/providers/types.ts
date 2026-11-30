@@ -14,7 +14,11 @@ export type ProviderCategory =
   | "news-sentiment"
   | "technical-indicator"
   | "earnings-catalyst"
-  | "guidance-catalyst";
+  | "guidance-catalyst"
+  | "insider-trades"
+  | "insider-statistics"
+  | "senate-trades"
+  | "house-trades";
 
 export interface ProviderEnvelope<T> {
   source: string;

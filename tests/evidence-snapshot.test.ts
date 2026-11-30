@@ -175,6 +175,26 @@ describe("buildEvidenceSnapshot", () => {
           { symbol: "NVDA", targetConsensus: 225 },
         ]),
       ),
+      getInsiderTrades: vi.fn(async () =>
+        envelope("Financial Modeling Prep", "insider-trades", [
+          { symbol: "NVDA", transactionType: "P-Purchase" },
+        ]),
+      ),
+      getInsiderStatistics: vi.fn(async () =>
+        envelope("Financial Modeling Prep", "insider-statistics", [
+          { symbol: "NVDA", totalPurchases: 3, totalSales: 8 },
+        ]),
+      ),
+      getSenateTrades: vi.fn(async () =>
+        envelope("Financial Modeling Prep", "senate-trades", [
+          { symbol: "NVDA", type: "Purchase", office: "Example Senator" },
+        ]),
+      ),
+      getHouseTrades: vi.fn(async () =>
+        envelope("Financial Modeling Prep", "house-trades", [
+          { symbol: "NVDA", type: "Sale", office: "Example Representative" },
+        ]),
+      ),
     };
 
     const result = await buildEvidenceSnapshot({
@@ -189,10 +209,18 @@ describe("buildEvidenceSnapshot", () => {
       "news",
       "analyst-ratings",
       "price-targets",
+      "insider-trades",
+      "insider-statistics",
+      "senate-trades",
+      "house-trades",
     ]);
     expect(result.evidence.map((item) => item.source)).toEqual([
       "Unusual Whales",
       "Unusual Whales",
+      "Financial Modeling Prep",
+      "Financial Modeling Prep",
+      "Financial Modeling Prep",
+      "Financial Modeling Prep",
       "Financial Modeling Prep",
       "Financial Modeling Prep",
       "Financial Modeling Prep",
@@ -210,6 +238,10 @@ describe("buildEvidenceSnapshot", () => {
     expect(fmp.getStockNews).toHaveBeenCalledWith("NVDA", 50);
     expect(fmp.getGradesConsensus).toHaveBeenCalledWith("NVDA");
     expect(fmp.getPriceTargetConsensus).toHaveBeenCalledWith("NVDA");
+    expect(fmp.getInsiderTrades).toHaveBeenCalledWith("NVDA", 100);
+    expect(fmp.getInsiderStatistics).toHaveBeenCalledWith("NVDA");
+    expect(fmp.getSenateTrades).toHaveBeenCalledWith("NVDA", 100);
+    expect(fmp.getHouseTrades).toHaveBeenCalledWith("NVDA", 100);
   });
 
 
