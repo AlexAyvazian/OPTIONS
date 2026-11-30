@@ -87,6 +87,13 @@ describe("createAnalyzeHandler", () => {
       direction: "unavailable",
       sourceCount: 1,
     });
+    expect(body.ownership.government.combined).toEqual({
+      recordCount: 0,
+      purchaseCount: 0,
+      saleCount: 0,
+      latestDisclosureDate: null,
+    });
+    expect(body.ownership.insider.recordCount).toBe(0);
     expect(body.options).toEqual({
       sources: [],
       crossSource: {
