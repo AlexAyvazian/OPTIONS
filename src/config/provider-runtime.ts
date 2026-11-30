@@ -1,5 +1,6 @@
 import type { EvidenceSnapshotClients } from "../intelligence/evidence-snapshot.js";
 import { createAlpacaClient } from "../providers/alpaca.js";
+import { createBenzingaClient } from "../providers/benzinga.js";
 import { createFmpClient } from "../providers/fmp.js";
 import { createIntrinioClient } from "../providers/intrinio.js";
 import { createMassiveClient } from "../providers/massive.js";
@@ -18,6 +19,7 @@ export interface ProviderStatus {
     | "massive"
     | "unusualWhales"
     | "intrinio"
+    | "benzinga"
     | "fmp"
     | "fred"
     | "sec";
@@ -124,6 +126,21 @@ export function createProviderRuntime(
   if (intrinioApiKey) {
     clients.intrinio = createIntrinioClient({
       apiKey: intrinioApiKey,
+      fetchImpl: options.fetchImpl,
+      now: options.now,
+    });
+  }
+
+  const benzingaApiKey = value(env, "BENZINGA_API_KEY");
+  status.push({
+    id: "benzinga",
+    name: "Benzinga",
+    configured: Boolean(benzingaApiKey),
+    missing: benzingaApiKey ? [] : ["BENZINGA_API_KEY"],
+  });
+  if (benzingaApiKey) {
+    clients.benzinga = createBenzingaClient({
+      apiKey: benzingaApiKey,
       fetchImpl: options.fetchImpl,
       now: options.now,
     });
