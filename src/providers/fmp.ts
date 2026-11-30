@@ -68,7 +68,8 @@ export function createFmpClient(options: FmpClientOptions): FmpClient {
       | "price-targets"
       | "insider-trades"
       | "insider-statistics"
-      | "government-trades",
+      | "senate-trades"
+      | "house-trades",
     params: Record<string, string>,
   ): Promise<ProviderEnvelope<JsonRecord[]>> => {
     const url = new URL(`${baseUrl}${path}`);
@@ -131,7 +132,7 @@ export function createFmpClient(options: FmpClientOptions): FmpClient {
     },
 
     getSenateTrades(symbol, limit = 100) {
-      return fetchRows("/stable/senate-trades", "government-trades", {
+      return fetchRows("/stable/senate-trades", "senate-trades", {
         symbol: required("Symbol", symbol),
         page: "0",
         limit: String(limit),
@@ -139,7 +140,7 @@ export function createFmpClient(options: FmpClientOptions): FmpClient {
     },
 
     getHouseTrades(symbol, limit = 100) {
-      return fetchRows("/stable/house-trades", "government-trades", {
+      return fetchRows("/stable/house-trades", "house-trades", {
         symbol: required("Symbol", symbol),
         page: "0",
         limit: String(limit),
