@@ -117,6 +117,14 @@ interface BenzingaEvidenceClient {
     symbol: string,
     pageSize?: number,
   ): Promise<ProviderEnvelope<unknown>>;
+  getEarnings(
+    symbol: string,
+    pageSize?: number,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getGuidance(
+    symbol: string,
+    pageSize?: number,
+  ): Promise<ProviderEnvelope<unknown>>;
 }
 
 interface FinnhubEvidenceClient {
@@ -392,6 +400,18 @@ export async function buildEvidenceSnapshot(
       source: "Benzinga",
       operation: "option-activity",
       run: () => benzinga.getOptionActivity(symbol, 100),
+    });
+
+    tasks.push({
+      source: "Benzinga",
+      operation: "earnings",
+      run: () => benzinga.getEarnings(symbol, 50),
+    });
+
+    tasks.push({
+      source: "Benzinga",
+      operation: "guidance",
+      run: () => benzinga.getGuidance(symbol, 50),
     });
   }
 
