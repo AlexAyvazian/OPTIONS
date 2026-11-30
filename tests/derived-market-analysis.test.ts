@@ -1,0 +1,151 @@
+import { describe, expect, it } from "vitest";
+import { deriveMarketAnalysis } from "../src/intelligence/derived-market-analysis.js";
+import type { ProviderEnvelope } from "../src/providers/types.js";
+
+const envelope = (
+  source: string,
+  category: ProviderEnvelope<unknown>["category"],
+  data: unknown,
+): ProviderEnvelope<unknown> => ({
+  source,
+  category,
+  retrievedAt: "2026-11-30T09:00:00.000Z",
+  data,
+  raw: { data },
+});
+
+describe("deriveMarketAnalysis", () => {
+  it("builds a reference price from fresh multi-provider live-market evidence", () => {
+    const result = deriveMarketAnalysis([
+      envelope("Tradier", "live-market", [{ symbol: "NVDA", last: 100 }]),
+      envelope("Alpaca", "live-market", [
+        { symbol: "NVDA", latestTrade: { p: 100 } },
+      ]),
+      envelope("Massive", "live-market", [
+        { ticker: "NVDA", lastTrade: { p: 100.2 } },
+      ]),
+      envelope("Finnhub", "live-market", [{ symbol: "NVDA", c: 100 }]),
+    ]);
+
+    expect(result.livePrice.referencePrice).toBe(100);
+    expect(result.livePrice.sourceCount).toBe(4);
+    expect(result.livePrice.agreement).toBe("aligned");
+    expect(result.livePrice.thresholdPct).toBe(0.25);
+    expect(result.livePrice.points).toEqual([
+      { source: "Tradier", price: 100, field: "last" },
+      { source: "Alpaca", price: 100, field: "latestTrade.p" },
+      { source: "Massive", price: 100.2, field: "lastTrade.p" },
+      { source: "Finnhub", price: 100, field: "c" },
+    ]);
+    expect(result.livePrice.maxDeviationPct).toBeCloseTo(0.2, 6);
+  });
+
+  it("flags materially divergent live price feeds without choosing one provider as truth", () => {
+    const result = deriveMarketAnalysis([
+      envelope("Tradier", "live-market", [{ last: 100 }]),
+      envelope("Finnhub", "live-market", [{ c: 102 }]),
+    ]);
+
+    expect(result.livePrice.referencePrice).toBe(101);
+    expect(result.livePrice.agreement).toBe("divergent");
+    expect(result.livePrice.maxDeviationPct).toBeCloseTo(0.990099, 6);
+  });
+
+  it("keeps a single live feed usable but labels agreement as single-source", () => {
+    const result = deriveMarketAnalysis([
+      envelope("Finnhub", "live-market", [{ c: 190.12 }]),
+    ]);
+
+    expect(result.livePrice).toMatchObject({
+      referencePrice: 190.12,
+      sourceCount: 1,
+      agreement: "single-source",
+      maxDeviationPct: 0,
+    });
+  });
+
+  it("derives median analyst target upside from independent provider target fields", () => {
+    const result = deriveMarketAnalysis([
+      envelope("Tradier", "live-market", [{ last: 100 }]),
+      envelope("Financial Modeling Prep", "price-targets", [
+        { targetConsensus: 120, targetMedian: 121 },
+      ]),
+      envelope("Finnhub", "price-targets", [
+        { targetMean: 122, targetMedian: 123 },
+      ]),
+      envelope("Benzinga", "analyst-ratings", [
+        { consensus_price_target: 118, consensus_rating: "BUY" },
+      ]),
+    ]);
+
+    expect(result.priceTarget.points).toEqual([
+      {
+        source: "Financial Modeling Prep",
+        target: 120,
+        field: "targetConsensus",
+      },
+      { source: "Finnhub", target: 122, field: "targetMean" },
+      {
+        source: "Benzinga",
+        target: 118,
+        field: "consensus_price_target",
+      },
+    ]);
+    expect(result.priceTarget.medianTarget).toBe(120);
+    expect(result.priceTarget.referencePrice).toBe(100);
+    expect(result.priceTarget.upsidePct).toBe(20);
+    expect(result.priceTarget.direction).toBe("bullish");
+    expect(result.priceTarget.thresholdPct).toBe(5);
+    expect(result.priceTarget.sourceCount).toBe(3);
+  });
+
+  it("labels target-derived direction bearish or neutral using the explicit threshold", () => {
+    const bearish = deriveMarketAnalysis([
+      envelope("Finnhub", "live-market", [{ c: 100 }]),
+      envelope("Finnhub", "price-targets", [{ targetMean: 90 }]),
+    ]);
+    expect(bearish.priceTarget).toMatchObject({
+      upsidePct: -10,
+      direction: "bearish",
+      thresholdPct: 5,
+    });
+
+    const neutral = deriveMarketAnalysis([
+      envelope("Finnhub", "live-market", [{ c: 100 }]),
+      envelope("Finnhub", "price-targets", [{ targetMean: 104 }]),
+    ]);
+    expect(neutral.priceTarget).toMatchObject({
+      upsidePct: 4,
+      direction: "neutral",
+      thresholdPct: 5,
+    });
+  });
+
+  it("does not invent a target direction when there is no eligible live reference price", () => {
+    const result = deriveMarketAnalysis([
+      envelope("Finnhub", "price-targets", [{ targetMean: 220 }]),
+    ]);
+
+    expect(result.livePrice.referencePrice).toBeNull();
+    expect(result.livePrice.agreement).toBe("unavailable");
+    expect(result.priceTarget).toMatchObject({
+      medianTarget: 220,
+      referencePrice: null,
+      upsidePct: null,
+      direction: "unavailable",
+    });
+  });
+
+  it("ignores nonpositive and nonnumeric market values", () => {
+    const result = deriveMarketAnalysis([
+      envelope("Tradier", "live-market", [{ last: 0 }]),
+      envelope("Finnhub", "live-market", [{ c: "not-a-price" }]),
+      envelope("Financial Modeling Prep", "price-targets", [
+        { targetConsensus: -10 },
+      ]),
+    ]);
+
+    expect(result.livePrice.points).toEqual([]);
+    expect(result.priceTarget.points).toEqual([]);
+  });
+});

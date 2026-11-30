@@ -9,6 +9,10 @@ import {
   type EvidenceAnalysis,
 } from "../intelligence/evidence-analysis.js";
 import {
+  deriveMarketAnalysis,
+  type DerivedMarketAnalysis,
+} from "../intelligence/derived-market-analysis.js";
+import {
   buildEvidenceSnapshot,
   type EvidenceSnapshot,
 } from "../intelligence/evidence-snapshot.js";
@@ -23,6 +27,7 @@ export interface TradingWorkspaceRequest {
 export interface TradingWorkspaceResult {
   snapshot: EvidenceSnapshot;
   analysis: EvidenceAnalysis;
+  derived: DerivedMarketAnalysis;
 }
 
 export interface TradingWorkspace {
@@ -56,10 +61,12 @@ export function createTradingWorkspace(
       });
 
       const analysis = analyzeEvidence(snapshot.evidence, clock());
+      const derived = deriveMarketAnalysis(analysis.decisionEvidence);
 
       return {
         snapshot,
         analysis,
+        derived,
       };
     },
   };

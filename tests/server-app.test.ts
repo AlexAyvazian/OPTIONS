@@ -19,6 +19,9 @@ describe("createAppRequestHandler", () => {
     expect(html).toContain('id="analysis-form"');
     expect(html).toContain('id="analysis-results"');
     expect(html).toContain('id="raw-evidence"');
+    expect(html).toContain('id="derived-market"');
+    expect(html).toContain('id="derived-reference-price"');
+    expect(html).toContain('id="derived-target-upside"');
   });
 
   it("serves browser assets with the expected content types", async () => {
@@ -41,6 +44,7 @@ describe("createAppRequestHandler", () => {
     const script = await jsResponse.text();
     expect(script).toContain("/api/analyze");
     expect(script).toContain("renderRawEvidence");
+    expect(script).toContain("renderDerivedMarket");
   });
 
   it("exposes a health endpoint", async () => {
