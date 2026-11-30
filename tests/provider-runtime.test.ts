@@ -13,12 +13,14 @@ describe("createProviderRuntime", () => {
       UNUSUAL_WHALES_API_KEY: "uw-secret",
       INTRINIO_API_KEY: "intrinio-secret",
       BENZINGA_API_KEY: "benzinga-secret",
+      FINNHUB_API_KEY: "finnhub-secret",
       FMP_API_KEY: "fmp-secret",
     });
 
     expect(Object.keys(runtime.clients).sort()).toEqual([
       "alpaca",
       "benzinga",
+      "finnhub",
       "fmp",
       "fred",
       "intrinio",
@@ -62,6 +64,12 @@ describe("createProviderRuntime", () => {
       {
         id: "benzinga",
         name: "Benzinga",
+        configured: true,
+        missing: [],
+      },
+      {
+        id: "finnhub",
+        name: "Finnhub",
         configured: true,
         missing: [],
       },
@@ -114,6 +122,10 @@ describe("createProviderRuntime", () => {
       configured: false,
       missing: ["BENZINGA_API_KEY"],
     });
+    expect(runtime.status.find((item) => item.id === "finnhub")).toMatchObject({
+      configured: false,
+      missing: ["FINNHUB_API_KEY"],
+    });
     expect(runtime.status.find((item) => item.id === "fred")).toMatchObject({
       configured: false,
       missing: ["FRED_API_KEY"],
@@ -141,6 +153,7 @@ describe("createProviderRuntime", () => {
       UNUSUAL_WHALES_API_KEY: "uw-super-secret",
       INTRINIO_API_KEY: "intrinio-super-secret",
       BENZINGA_API_KEY: "benzinga-super-secret",
+      FINNHUB_API_KEY: "finnhub-super-secret",
       FMP_API_KEY: "fmp-super-secret",
     };
 
@@ -155,6 +168,7 @@ describe("createProviderRuntime", () => {
     expect(serializedStatus).not.toContain("uw-super-secret");
     expect(serializedStatus).not.toContain("intrinio-super-secret");
     expect(serializedStatus).not.toContain("benzinga-super-secret");
+    expect(serializedStatus).not.toContain("finnhub-super-secret");
     expect(serializedStatus).not.toContain("fmp-super-secret");
     expect(serializedStatus).not.toContain("private-contact@example.com");
   });
