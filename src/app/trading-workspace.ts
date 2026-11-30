@@ -1,0 +1,66 @@
+import {
+  createProviderRuntime,
+  type Environment,
+  type ProviderRuntimeOptions,
+  type ProviderStatus,
+} from "../config/provider-runtime.js";
+import {
+  analyzeEvidence,
+  type EvidenceAnalysis,
+} from "../intelligence/evidence-analysis.js";
+import {
+  buildEvidenceSnapshot,
+  type EvidenceSnapshot,
+} from "../intelligence/evidence-snapshot.js";
+
+export interface TradingWorkspaceRequest {
+  symbol: string;
+  expiration?: string;
+  macroSeries?: string[];
+  cik?: string | number;
+}
+
+export interface TradingWorkspaceResult {
+  snapshot: EvidenceSnapshot;
+  analysis: EvidenceAnalysis;
+}
+
+export interface TradingWorkspace {
+  providerStatus: ProviderStatus[];
+  analyze(
+    request: TradingWorkspaceRequest,
+  ): Promise<TradingWorkspaceResult>;
+}
+
+export function createTradingWorkspace(
+  env: Environment,
+  options: ProviderRuntimeOptions = {},
+): TradingWorkspace {
+  const clock = options.now ?? (() => new Date());
+  const runtime = createProviderRuntime(env, {
+    ...options,
+    now: clock,
+  });
+
+  return {
+    providerStatus: runtime.status,
+
+    async analyze(request) {
+      const snapshot = await buildEvidenceSnapshot({
+        symbol: request.symbol,
+        expiration: request.expiration,
+        macroSeries: request.macroSeries,
+        cik: request.cik,
+        clients: runtime.clients,
+        now: clock,
+      });
+
+      const analysis = analyzeEvidence(snapshot.evidence, clock());
+
+      return {
+        snapshot,
+        analysis,
+      };
+    },
+  };
+}
