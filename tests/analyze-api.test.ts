@@ -81,6 +81,12 @@ describe("createAnalyzeHandler", () => {
       bias: "bullish",
       conflict: false,
     });
+    expect(body.derived.priceTarget).toMatchObject({
+      medianTarget: 225,
+      referencePrice: null,
+      direction: "unavailable",
+      sourceCount: 1,
+    });
 
     expect(JSON.stringify(body)).not.toContain("fmp-key");
   });
