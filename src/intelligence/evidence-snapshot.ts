@@ -54,6 +54,16 @@ interface UnusualWhalesEvidenceClient {
   ): Promise<ProviderEnvelope<unknown>>;
 }
 
+interface IntrinioEvidenceClient {
+  getUnusualActivity(
+    symbol: string,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getOptionChain(
+    symbol: string,
+    expiration: string,
+  ): Promise<ProviderEnvelope<unknown>>;
+}
+
 interface FmpEvidenceClient {
   getStockNews(
     symbol: string,
@@ -72,6 +82,7 @@ export interface EvidenceSnapshotClients {
   fred?: FredEvidenceClient;
   sec?: SecEvidenceClient;
   unusualWhales?: UnusualWhalesEvidenceClient;
+  intrinio?: IntrinioEvidenceClient;
   fmp?: FmpEvidenceClient;
 }
 
@@ -181,6 +192,25 @@ export async function buildEvidenceSnapshot(
           majorOnly: false,
         }),
     });
+  }
+
+  if (request.clients.intrinio) {
+    const intrinio = request.clients.intrinio;
+
+    tasks.push({
+      source: "Intrinio",
+      operation: "unusual-activity",
+      run: () => intrinio.getUnusualActivity(symbol),
+    });
+
+    if (request.expiration?.trim()) {
+      const expiration = request.expiration.trim();
+      tasks.push({
+        source: "Intrinio",
+        operation: "option-chain",
+        run: () => intrinio.getOptionChain(symbol, expiration),
+      });
+    }
   }
 
   if (request.clients.fmp) {
