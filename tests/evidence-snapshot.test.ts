@@ -145,6 +145,73 @@ describe("buildEvidenceSnapshot", () => {
     ]);
   });
 
+
+  it("collects flow, news, analyst ratings, and price targets from additional configured providers", async () => {
+    const unusualWhales = {
+      getFlowAlerts: vi.fn(async () =>
+        envelope("Unusual Whales", "options-flow", [
+          { ticker_symbol: "NVDA", total_premium: 2400000 },
+        ]),
+      ),
+      getNews: vi.fn(async () =>
+        envelope("Unusual Whales", "news", [
+          { headline: "Nvidia market-moving headline" },
+        ]),
+      ),
+    };
+    const fmp = {
+      getStockNews: vi.fn(async () =>
+        envelope("Financial Modeling Prep", "news", [
+          { symbol: "NVDA", title: "FMP headline" },
+        ]),
+      ),
+      getGradesConsensus: vi.fn(async () =>
+        envelope("Financial Modeling Prep", "analyst-ratings", [
+          { symbol: "NVDA", consensus: "Buy" },
+        ]),
+      ),
+      getPriceTargetConsensus: vi.fn(async () =>
+        envelope("Financial Modeling Prep", "price-targets", [
+          { symbol: "NVDA", targetConsensus: 225 },
+        ]),
+      ),
+    };
+
+    const result = await buildEvidenceSnapshot({
+      symbol: "NVDA",
+      clients: { unusualWhales, fmp },
+      now: fixedNow,
+    });
+
+    expect(result.evidence.map((item) => item.category)).toEqual([
+      "options-flow",
+      "news",
+      "news",
+      "analyst-ratings",
+      "price-targets",
+    ]);
+    expect(result.evidence.map((item) => item.source)).toEqual([
+      "Unusual Whales",
+      "Unusual Whales",
+      "Financial Modeling Prep",
+      "Financial Modeling Prep",
+      "Financial Modeling Prep",
+    ]);
+
+    expect(unusualWhales.getFlowAlerts).toHaveBeenCalledWith("NVDA", {
+      unusual: true,
+      limit: 50,
+      minPremium: 10000,
+    });
+    expect(unusualWhales.getNews).toHaveBeenCalledWith("NVDA", {
+      limit: 50,
+      majorOnly: false,
+    });
+    expect(fmp.getStockNews).toHaveBeenCalledWith("NVDA", 50);
+    expect(fmp.getGradesConsensus).toHaveBeenCalledWith("NVDA");
+    expect(fmp.getPriceTargetConsensus).toHaveBeenCalledWith("NVDA");
+  });
+
   it("requires a ticker symbol and does not silently create an empty workspace", async () => {
     await expect(
       buildEvidenceSnapshot({
