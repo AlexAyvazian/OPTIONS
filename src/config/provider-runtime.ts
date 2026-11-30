@@ -2,6 +2,7 @@ import type { EvidenceSnapshotClients } from "../intelligence/evidence-snapshot.
 import { createAlpacaClient } from "../providers/alpaca.js";
 import { createFmpClient } from "../providers/fmp.js";
 import { createIntrinioClient } from "../providers/intrinio.js";
+import { createMassiveClient } from "../providers/massive.js";
 import { createFredClient } from "../providers/fred.js";
 import { createSecClient } from "../providers/sec.js";
 import { createTradierClient } from "../providers/tradier.js";
@@ -14,6 +15,7 @@ export interface ProviderStatus {
   id:
     | "tradier"
     | "alpaca"
+    | "massive"
     | "unusualWhales"
     | "intrinio"
     | "fmp"
@@ -77,6 +79,21 @@ export function createProviderRuntime(
     clients.alpaca = createAlpacaClient({
       apiKeyId: alpacaApiKeyId,
       apiSecretKey: alpacaApiSecret,
+      fetchImpl: options.fetchImpl,
+      now: options.now,
+    });
+  }
+
+  const massiveApiKey = value(env, "MASSIVE_API_KEY");
+  status.push({
+    id: "massive",
+    name: "Massive",
+    configured: Boolean(massiveApiKey),
+    missing: massiveApiKey ? [] : ["MASSIVE_API_KEY"],
+  });
+  if (massiveApiKey) {
+    clients.massive = createMassiveClient({
+      apiKey: massiveApiKey,
       fetchImpl: options.fetchImpl,
       now: options.now,
     });
