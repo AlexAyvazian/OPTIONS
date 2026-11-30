@@ -186,12 +186,12 @@ describe("buildEvidenceSnapshot", () => {
         ]),
       ),
       getSenateTrades: vi.fn(async () =>
-        envelope("Financial Modeling Prep", "government-trades", [
+        envelope("Financial Modeling Prep", "senate-trades", [
           { symbol: "NVDA", type: "Purchase", office: "Example Senator" },
         ]),
       ),
       getHouseTrades: vi.fn(async () =>
-        envelope("Financial Modeling Prep", "government-trades", [
+        envelope("Financial Modeling Prep", "house-trades", [
           { symbol: "NVDA", type: "Sale", office: "Example Representative" },
         ]),
       ),
@@ -211,8 +211,8 @@ describe("buildEvidenceSnapshot", () => {
       "price-targets",
       "insider-trades",
       "insider-statistics",
-      "government-trades",
-      "government-trades",
+      "senate-trades",
+      "house-trades",
     ]);
     expect(result.evidence.map((item) => item.source)).toEqual([
       "Unusual Whales",
