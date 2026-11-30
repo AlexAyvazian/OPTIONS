@@ -373,6 +373,67 @@ describe("buildEvidenceSnapshot", () => {
     expect(benzinga.getOptionActivity).toHaveBeenCalledWith("NVDA", 100);
   });
 
+
+  it("collects Finnhub quote, news, recommendations, and price targets independently", async () => {
+    const finnhub = {
+      getQuote: vi.fn(async () =>
+        envelope("Finnhub", "live-market", [
+          { symbol: "NVDA", c: 190.12, t: 1796020798 },
+        ]),
+      ),
+      getCompanyNews: vi.fn(async () =>
+        envelope("Finnhub", "news", [
+          { related: "NVDA", headline: "Finnhub headline" },
+        ]),
+      ),
+      getRecommendationTrends: vi.fn(async () =>
+        envelope("Finnhub", "analyst-ratings", [
+          {
+            symbol: "NVDA",
+            strongBuy: 10,
+            buy: 60,
+            hold: 25,
+            sell: 5,
+            strongSell: 0,
+            period: "2026-11-01",
+          },
+        ]),
+      ),
+      getPriceTarget: vi.fn(async () =>
+        envelope("Finnhub", "price-targets", [
+          { symbol: "NVDA", targetMean: 225.4, targetMedian: 230 },
+        ]),
+      ),
+    };
+
+    const result = await buildEvidenceSnapshot({
+      symbol: "NVDA",
+      clients: { finnhub },
+      now: fixedNow,
+    });
+
+    expect(result.evidence.map((item) => item.category)).toEqual([
+      "live-market",
+      "news",
+      "analyst-ratings",
+      "price-targets",
+    ]);
+    expect(result.evidence.map((item) => item.source)).toEqual([
+      "Finnhub",
+      "Finnhub",
+      "Finnhub",
+      "Finnhub",
+    ]);
+    expect(finnhub.getQuote).toHaveBeenCalledWith("NVDA");
+    expect(finnhub.getCompanyNews).toHaveBeenCalledWith(
+      "NVDA",
+      "2026-11-27",
+      "2026-11-30",
+    );
+    expect(finnhub.getRecommendationTrends).toHaveBeenCalledWith("NVDA");
+    expect(finnhub.getPriceTarget).toHaveBeenCalledWith("NVDA");
+  });
+
   it("requires a ticker symbol and does not silently create an empty workspace", async () => {
     await expect(
       buildEvidenceSnapshot({

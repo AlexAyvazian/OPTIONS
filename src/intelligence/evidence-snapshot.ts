@@ -102,6 +102,23 @@ interface BenzingaEvidenceClient {
   ): Promise<ProviderEnvelope<unknown>>;
 }
 
+interface FinnhubEvidenceClient {
+  getQuote(
+    symbol: string,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getCompanyNews(
+    symbol: string,
+    from: string,
+    to: string,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getRecommendationTrends(
+    symbol: string,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getPriceTarget(
+    symbol: string,
+  ): Promise<ProviderEnvelope<unknown>>;
+}
+
 interface FmpEvidenceClient {
   getStockNews(
     symbol: string,
@@ -124,6 +141,7 @@ export interface EvidenceSnapshotClients {
   unusualWhales?: UnusualWhalesEvidenceClient;
   intrinio?: IntrinioEvidenceClient;
   benzinga?: BenzingaEvidenceClient;
+  finnhub?: FinnhubEvidenceClient;
   fmp?: FmpEvidenceClient;
 }
 
@@ -183,6 +201,7 @@ export async function buildEvidenceSnapshot(
 ): Promise<EvidenceSnapshot> {
   const symbol = normalizeSymbol(request.symbol);
   const now = request.now ?? (() => new Date());
+  const generatedAt = now();
   const tasks: EvidenceTask[] = [];
 
   if (request.clients.tradier) {
@@ -320,6 +339,38 @@ export async function buildEvidenceSnapshot(
     });
   }
 
+  if (request.clients.finnhub) {
+    const finnhub = request.clients.finnhub;
+    const newsTo = generatedAt.toISOString().slice(0, 10);
+    const newsFromDate = new Date(generatedAt.getTime());
+    newsFromDate.setUTCDate(newsFromDate.getUTCDate() - 3);
+    const newsFrom = newsFromDate.toISOString().slice(0, 10);
+
+    tasks.push({
+      source: "Finnhub",
+      operation: "quote",
+      run: () => finnhub.getQuote(symbol),
+    });
+
+    tasks.push({
+      source: "Finnhub",
+      operation: "company-news",
+      run: () => finnhub.getCompanyNews(symbol, newsFrom, newsTo),
+    });
+
+    tasks.push({
+      source: "Finnhub",
+      operation: "recommendation-trends",
+      run: () => finnhub.getRecommendationTrends(symbol),
+    });
+
+    tasks.push({
+      source: "Finnhub",
+      operation: "price-target",
+      run: () => finnhub.getPriceTarget(symbol),
+    });
+  }
+
   if (request.clients.fmp) {
     const fmp = request.clients.fmp;
 
@@ -403,7 +454,7 @@ export async function buildEvidenceSnapshot(
 
   return {
     symbol,
-    generatedAt: now().toISOString(),
+    generatedAt: generatedAt.toISOString(),
     evidence,
     failures,
   };

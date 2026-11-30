@@ -1,6 +1,7 @@
 import type { EvidenceSnapshotClients } from "../intelligence/evidence-snapshot.js";
 import { createAlpacaClient } from "../providers/alpaca.js";
 import { createBenzingaClient } from "../providers/benzinga.js";
+import { createFinnhubClient } from "../providers/finnhub.js";
 import { createFmpClient } from "../providers/fmp.js";
 import { createIntrinioClient } from "../providers/intrinio.js";
 import { createMassiveClient } from "../providers/massive.js";
@@ -20,6 +21,7 @@ export interface ProviderStatus {
     | "unusualWhales"
     | "intrinio"
     | "benzinga"
+    | "finnhub"
     | "fmp"
     | "fred"
     | "sec";
@@ -141,6 +143,21 @@ export function createProviderRuntime(
   if (benzingaApiKey) {
     clients.benzinga = createBenzingaClient({
       apiKey: benzingaApiKey,
+      fetchImpl: options.fetchImpl,
+      now: options.now,
+    });
+  }
+
+  const finnhubApiKey = value(env, "FINNHUB_API_KEY");
+  status.push({
+    id: "finnhub",
+    name: "Finnhub",
+    configured: Boolean(finnhubApiKey),
+    missing: finnhubApiKey ? [] : ["FINNHUB_API_KEY"],
+  });
+  if (finnhubApiKey) {
+    clients.finnhub = createFinnhubClient({
+      apiKey: finnhubApiKey,
       fetchImpl: options.fetchImpl,
       now: options.now,
     });
