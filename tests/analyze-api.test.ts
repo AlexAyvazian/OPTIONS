@@ -42,6 +42,15 @@ describe("createAnalyzeHandler", () => {
           );
         }
 
+        if (
+          url.pathname === "/stable/insider-trading/search" ||
+          url.pathname === "/stable/insider-trading/statistics" ||
+          url.pathname === "/stable/senate-trades" ||
+          url.pathname === "/stable/house-trades"
+        ) {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+
         throw new Error(`Unexpected URL: ${url.toString()}`);
       },
     );
