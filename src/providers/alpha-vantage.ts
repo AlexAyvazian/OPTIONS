@@ -62,7 +62,7 @@ function feedRows(raw: any, requestedTicker: string): JsonRecord[] {
       (item: unknown): item is JsonRecord =>
         Boolean(item) && typeof item === "object" && !Array.isArray(item),
     )
-    .map((item) => {
+    .map((item: JsonRecord) => {
       const tickerSentiment = Array.isArray(item.ticker_sentiment)
         ? item.ticker_sentiment.filter((entry: unknown) => {
             if (!entry || typeof entry !== "object" || Array.isArray(entry)) {
