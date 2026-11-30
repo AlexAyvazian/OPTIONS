@@ -39,6 +39,17 @@ describe("createAppRequestHandler", () => {
     expect(html).toContain('id="senate-trades"');
     expect(html).toContain('id="house-trades"');
     expect(html).toContain('id="ownership-detail"');
+    expect(html).toContain('id="ai-decision"');
+    expect(html).toContain('id="ai-decision-status"');
+    expect(html).toContain('id="ai-decision-stance"');
+    expect(html).toContain('id="ai-decision-action"');
+    expect(html).toContain('id="ai-decision-confidence"');
+    expect(html).toContain('id="ai-decision-summary"');
+    expect(html).toContain('id="ai-decision-reasons"');
+    expect(html).toContain('id="ai-decision-risks"');
+    expect(html).toContain('id="ai-decision-conflicts"');
+    expect(html).toContain('id="ai-decision-entry"');
+    expect(html).toContain('id="ai-decision-invalidation"');
   });
 
   it("serves browser assets with the expected content types", async () => {
@@ -64,6 +75,7 @@ describe("createAppRequestHandler", () => {
     expect(script).toContain("renderDerivedMarket");
     expect(script).toContain("renderDerivedOptions");
     expect(script).toContain("renderOwnershipActivity");
+    expect(script).toContain("renderAiDecision");
     expect(script).toContain("derived-rsi-condition");
   });
 
