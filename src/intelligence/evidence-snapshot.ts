@@ -24,6 +24,16 @@ interface AlpacaEvidenceClient {
   ): Promise<ProviderEnvelope<unknown>>;
 }
 
+interface MassiveEvidenceClient {
+  getStockSnapshot(
+    symbol: string,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getOptionChain(
+    symbol: string,
+    expiration: string,
+  ): Promise<ProviderEnvelope<unknown>>;
+}
+
 interface FredEvidenceClient {
   getObservations(
     seriesId: string,
@@ -90,6 +100,7 @@ interface FmpEvidenceClient {
 export interface EvidenceSnapshotClients {
   tradier?: TradierEvidenceClient;
   alpaca?: AlpacaEvidenceClient;
+  massive?: MassiveEvidenceClient;
   fred?: FredEvidenceClient;
   sec?: SecEvidenceClient;
   unusualWhales?: UnusualWhalesEvidenceClient;
@@ -195,6 +206,25 @@ export async function buildEvidenceSnapshot(
         source: "Alpaca",
         operation: "option-chain",
         run: () => alpaca.getOptionChain(symbol, expiration),
+      });
+    }
+  }
+
+  if (request.clients.massive) {
+    const massive = request.clients.massive;
+
+    tasks.push({
+      source: "Massive",
+      operation: "stock-snapshot",
+      run: () => massive.getStockSnapshot(symbol),
+    });
+
+    if (request.expiration?.trim()) {
+      const expiration = request.expiration.trim();
+      tasks.push({
+        source: "Massive",
+        operation: "option-chain",
+        run: () => massive.getOptionChain(symbol, expiration),
       });
     }
   }
