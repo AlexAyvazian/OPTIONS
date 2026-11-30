@@ -36,10 +36,43 @@ interface SecEvidenceClient {
   ): Promise<ProviderEnvelope<unknown>>;
 }
 
+interface UnusualWhalesEvidenceClient {
+  getFlowAlerts(
+    ticker: string,
+    options?: {
+      unusual?: boolean;
+      limit?: number;
+      minPremium?: number;
+    },
+  ): Promise<ProviderEnvelope<unknown>>;
+  getNews(
+    ticker: string,
+    options?: {
+      limit?: number;
+      majorOnly?: boolean;
+    },
+  ): Promise<ProviderEnvelope<unknown>>;
+}
+
+interface FmpEvidenceClient {
+  getStockNews(
+    symbol: string,
+    limit?: number,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getGradesConsensus(
+    symbol: string,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getPriceTargetConsensus(
+    symbol: string,
+  ): Promise<ProviderEnvelope<unknown>>;
+}
+
 export interface EvidenceSnapshotClients {
   tradier?: TradierEvidenceClient;
   fred?: FredEvidenceClient;
   sec?: SecEvidenceClient;
+  unusualWhales?: UnusualWhalesEvidenceClient;
+  fmp?: FmpEvidenceClient;
 }
 
 export interface EvidenceFailure {
@@ -123,6 +156,53 @@ export async function buildEvidenceSnapshot(
         run: () => tradier.getOptionChain(symbol, expiration, true),
       });
     }
+  }
+
+  if (request.clients.unusualWhales) {
+    const unusualWhales = request.clients.unusualWhales;
+
+    tasks.push({
+      source: "Unusual Whales",
+      operation: "flow-alerts",
+      run: () =>
+        unusualWhales.getFlowAlerts(symbol, {
+          unusual: true,
+          limit: 50,
+          minPremium: 10000,
+        }),
+    });
+
+    tasks.push({
+      source: "Unusual Whales",
+      operation: "news",
+      run: () =>
+        unusualWhales.getNews(symbol, {
+          limit: 50,
+          majorOnly: false,
+        }),
+    });
+  }
+
+  if (request.clients.fmp) {
+    const fmp = request.clients.fmp;
+
+    tasks.push({
+      source: "Financial Modeling Prep",
+      operation: "stock-news",
+      run: () => fmp.getStockNews(symbol, 50),
+    });
+
+    tasks.push({
+      source: "Financial Modeling Prep",
+      operation: "analyst-grades-consensus",
+      run: () => fmp.getGradesConsensus(symbol),
+    });
+
+    tasks.push({
+      source: "Financial Modeling Prep",
+      operation: "price-target-consensus",
+      run: () => fmp.getPriceTargetConsensus(symbol),
+    });
   }
 
   if (request.clients.fred) {
