@@ -212,6 +212,43 @@ describe("buildEvidenceSnapshot", () => {
     expect(fmp.getPriceTargetConsensus).toHaveBeenCalledWith("NVDA");
   });
 
+
+  it("collects Intrinio as an independent realtime options-flow and chain source", async () => {
+    const intrinio = {
+      getUnusualActivity: vi.fn(async () =>
+        envelope("Intrinio", "options-flow", [
+          { symbol: "NVDA", type: "sweep", sentiment: "Bullish" },
+        ]),
+      ),
+      getOptionChain: vi.fn(async () =>
+        envelope("Intrinio", "options-chain", [
+          { option: { ticker: "NVDA", strike: 200 } },
+        ]),
+      ),
+    };
+
+    const result = await buildEvidenceSnapshot({
+      symbol: "NVDA",
+      expiration: "2026-12-18",
+      clients: { intrinio },
+      now: fixedNow,
+    });
+
+    expect(result.evidence.map((item) => item.category)).toEqual([
+      "options-flow",
+      "options-chain",
+    ]);
+    expect(result.evidence.map((item) => item.source)).toEqual([
+      "Intrinio",
+      "Intrinio",
+    ]);
+    expect(intrinio.getUnusualActivity).toHaveBeenCalledWith("NVDA");
+    expect(intrinio.getOptionChain).toHaveBeenCalledWith(
+      "NVDA",
+      "2026-12-18",
+    );
+  });
+
   it("requires a ticker symbol and does not silently create an empty workspace", async () => {
     await expect(
       buildEvidenceSnapshot({
