@@ -17,7 +17,8 @@ export type ProviderCategory =
   | "guidance-catalyst"
   | "insider-trades"
   | "insider-statistics"
-  | "government-trades";
+  | "senate-trades"
+  | "house-trades";
 
 export interface ProviderEnvelope<T> {
   source: string;
