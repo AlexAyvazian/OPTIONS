@@ -158,6 +158,109 @@ describe("Finnhub provider", () => {
     expect(result.raw).toEqual(raw);
   });
 
+
+  it("fetches Finnhub aggregate technical analysis at the requested resolution", async () => {
+    const raw = {
+      technicalAnalysis: {
+        count: { buy: 7, neutral: 2, sell: 1 },
+        signal: "buy",
+      },
+      trend: { adx: 27.2, trending: true },
+    };
+    const fetchImpl = vi.fn(
+      async (_input: string | URL | Request, _init?: RequestInit) =>
+        new Response(JSON.stringify(raw), { status: 200 }),
+    );
+
+    const client = createFinnhubClient({
+      apiKey: "finnhub-key",
+      fetchImpl,
+      now: fixedNow,
+    });
+    const result = await client.getAggregateIndicator("nvda", "5");
+
+    const [url] = fetchImpl.mock.calls[0];
+    const parsed = new URL(String(url));
+    expect(parsed.origin + parsed.pathname).toBe(
+      "https://finnhub.io/api/v1/scan/technical-indicator",
+    );
+    expect(parsed.searchParams.get("symbol")).toBe("NVDA");
+    expect(parsed.searchParams.get("resolution")).toBe("5");
+    expect(parsed.searchParams.get("token")).toBe("finnhub-key");
+
+    expect(result.category).toBe("technical-analysis");
+    expect(result.data).toEqual([raw]);
+    expect(result.raw).toEqual(raw);
+  });
+
+  it("fetches support and resistance levels separately from technical direction", async () => {
+    const raw = { levels: [180.5, 190, 205.25] };
+    const fetchImpl = vi.fn(
+      async (_input: string | URL | Request, _init?: RequestInit) =>
+        new Response(JSON.stringify(raw), { status: 200 }),
+    );
+
+    const client = createFinnhubClient({
+      apiKey: "finnhub-key",
+      fetchImpl,
+      now: fixedNow,
+    });
+    const result = await client.getSupportResistance("NVDA", "5");
+
+    const [url] = fetchImpl.mock.calls[0];
+    const parsed = new URL(String(url));
+    expect(parsed.origin + parsed.pathname).toBe(
+      "https://finnhub.io/api/v1/scan/support-resistance",
+    );
+    expect(parsed.searchParams.get("symbol")).toBe("NVDA");
+    expect(parsed.searchParams.get("resolution")).toBe("5");
+
+    expect(result.category).toBe("support-resistance");
+    expect(result.data).toEqual([raw]);
+    expect(result.raw).toEqual(raw);
+  });
+
+  it("fetches Finnhub company news sentiment as a separate evidence block", async () => {
+    const raw = {
+      buzz: {
+        articlesInLastWeek: 143,
+        buzz: 0.9565,
+        weeklyAverage: 149.5,
+      },
+      companyNewsScore: 0.8301,
+      sectorAverageBullishPercent: 0.6429,
+      sectorAverageNewsScore: 0.523,
+      sentiment: {
+        bearishPercent: 0.25,
+        bullishPercent: 0.75,
+      },
+      symbol: "NVDA",
+    };
+    const fetchImpl = vi.fn(
+      async (_input: string | URL | Request, _init?: RequestInit) =>
+        new Response(JSON.stringify(raw), { status: 200 }),
+    );
+
+    const client = createFinnhubClient({
+      apiKey: "finnhub-key",
+      fetchImpl,
+      now: fixedNow,
+    });
+    const result = await client.getNewsSentiment("NVDA");
+
+    const [url] = fetchImpl.mock.calls[0];
+    const parsed = new URL(String(url));
+    expect(parsed.origin + parsed.pathname).toBe(
+      "https://finnhub.io/api/v1/news-sentiment",
+    );
+    expect(parsed.searchParams.get("symbol")).toBe("NVDA");
+    expect(parsed.searchParams.get("token")).toBe("finnhub-key");
+
+    expect(result.category).toBe("news-sentiment");
+    expect(result.data).toEqual([raw]);
+    expect(result.raw).toEqual(raw);
+  });
+
   it("requires an API key", () => {
     expect(() => createFinnhubClient({ apiKey: "   " })).toThrow(/API key/i);
   });
