@@ -87,6 +87,15 @@ describe("createAnalyzeHandler", () => {
       direction: "unavailable",
       sourceCount: 1,
     });
+    expect(body.options).toEqual({
+      sources: [],
+      crossSource: {
+        sourceCount: 0,
+        medianPutCallVolumeRatio: null,
+        medianPutCallOpenInterestRatio: null,
+        medianSpreadPct: null,
+      },
+    });
 
     expect(JSON.stringify(body)).not.toContain("fmp-key");
   });

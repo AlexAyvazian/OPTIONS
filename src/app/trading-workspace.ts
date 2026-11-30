@@ -13,6 +13,10 @@ import {
   type DerivedMarketAnalysis,
 } from "../intelligence/derived-market-analysis.js";
 import {
+  deriveOptionsAnalysis,
+  type DerivedOptionsAnalysis,
+} from "../intelligence/derived-options-analysis.js";
+import {
   buildEvidenceSnapshot,
   type EvidenceSnapshot,
 } from "../intelligence/evidence-snapshot.js";
@@ -28,6 +32,7 @@ export interface TradingWorkspaceResult {
   snapshot: EvidenceSnapshot;
   analysis: EvidenceAnalysis;
   derived: DerivedMarketAnalysis;
+  options: DerivedOptionsAnalysis;
 }
 
 export interface TradingWorkspace {
@@ -65,11 +70,16 @@ export function createTradingWorkspace(
       const derived = deriveMarketAnalysis(analysis.decisionEvidence, {
         now: analysisNow,
       });
+      const options = deriveOptionsAnalysis(
+        analysis.decisionEvidence,
+        derived.livePrice.referencePrice,
+      );
 
       return {
         snapshot,
         analysis,
         derived,
+        options,
       };
     },
   };

@@ -108,6 +108,15 @@ describe("createTradingWorkspace", () => {
       direction: "unavailable",
       sourceCount: 1,
     });
+    expect(result.options).toEqual({
+      sources: [],
+      crossSource: {
+        sourceCount: 0,
+        medianPutCallVolumeRatio: null,
+        medianPutCallOpenInterestRatio: null,
+        medianSpreadPct: null,
+      },
+    });
   });
 
   it("keeps successful provider analysis when another configured provider fails", async () => {
