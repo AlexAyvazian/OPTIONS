@@ -279,11 +279,13 @@ function deriveAlphaVantageNewsSentimentSignal(
       : bearish > bullish
         ? "bearish"
         : "neutral";
-  const strength =
+  const strengthRaw =
     direction === "neutral"
       ? 0
       : Math.abs(bullish - bearish) / directional;
-  const confidence = Math.min(1, directional / total);
+  const confidenceRaw = Math.min(1, directional / total);
+  const strength = Math.round(strengthRaw * 1_000_000) / 1_000_000;
+  const confidence = Math.round(confidenceRaw * 1_000_000) / 1_000_000;
 
   return {
     source: evidence.source,
