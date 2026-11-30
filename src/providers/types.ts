@@ -8,7 +8,10 @@ export type ProviderCategory =
   | "news"
   | "options-flow"
   | "analyst-ratings"
-  | "price-targets";
+  | "price-targets"
+  | "technical-analysis"
+  | "support-resistance"
+  | "news-sentiment";
 
 export interface ProviderEnvelope<T> {
   source: string;

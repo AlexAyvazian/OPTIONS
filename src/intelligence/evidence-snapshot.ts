@@ -117,6 +117,17 @@ interface FinnhubEvidenceClient {
   getPriceTarget(
     symbol: string,
   ): Promise<ProviderEnvelope<unknown>>;
+  getAggregateIndicator(
+    symbol: string,
+    resolution: string,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getSupportResistance(
+    symbol: string,
+    resolution: string,
+  ): Promise<ProviderEnvelope<unknown>>;
+  getNewsSentiment(
+    symbol: string,
+  ): Promise<ProviderEnvelope<unknown>>;
 }
 
 interface FmpEvidenceClient {
@@ -368,6 +379,24 @@ export async function buildEvidenceSnapshot(
       source: "Finnhub",
       operation: "price-target",
       run: () => finnhub.getPriceTarget(symbol),
+    });
+
+    tasks.push({
+      source: "Finnhub",
+      operation: "technical-analysis:5",
+      run: () => finnhub.getAggregateIndicator(symbol, "5"),
+    });
+
+    tasks.push({
+      source: "Finnhub",
+      operation: "support-resistance:5",
+      run: () => finnhub.getSupportResistance(symbol, "5"),
+    });
+
+    tasks.push({
+      source: "Finnhub",
+      operation: "news-sentiment",
+      run: () => finnhub.getNewsSentiment(symbol),
     });
   }
 

@@ -210,6 +210,132 @@ function deriveFinnhubAnalystSignal(
   };
 }
 
+
+function technicalDirection(signal: unknown): SignalDirection | null {
+  if (typeof signal !== "string") return null;
+
+  const value = signal.trim().toLowerCase();
+  if (value === "buy" || value === "strong buy") return "bullish";
+  if (value === "sell" || value === "strong sell") return "bearish";
+  if (value === "neutral" || value === "hold") return "neutral";
+  return null;
+}
+
+function deriveFinnhubTechnicalSignal(
+  evidence: ProviderEnvelope<unknown>,
+): RawSignal | null {
+  if (
+    evidence.source !== "Finnhub" ||
+    evidence.category !== "technical-analysis"
+  ) {
+    return null;
+  }
+
+  const first = rows(evidence)[0];
+  if (!first) return null;
+
+  const technical =
+    first.technicalAnalysis &&
+    typeof first.technicalAnalysis === "object" &&
+    !Array.isArray(first.technicalAnalysis)
+      ? (first.technicalAnalysis as Record<string, unknown>)
+      : null;
+  if (!technical) return null;
+
+  const count =
+    technical.count &&
+    typeof technical.count === "object" &&
+    !Array.isArray(technical.count)
+      ? (technical.count as Record<string, unknown>)
+      : null;
+  const direction = technicalDirection(technical.signal);
+
+  if (!count || !direction) return null;
+
+  const buy = finiteNonNegative(count.buy);
+  const neutral = finiteNonNegative(count.neutral);
+  const sell = finiteNonNegative(count.sell);
+  const total = buy + neutral + sell;
+
+  if (total <= 0) return null;
+
+  const strength =
+    direction === "bullish"
+      ? buy / total
+      : direction === "bearish"
+        ? sell / total
+        : neutral / total;
+
+  return {
+    source: evidence.source,
+    category: evidence.category,
+    direction,
+    strength,
+    confidence: 1,
+    timestamp: evidence.retrievedAt,
+    raw: {
+      method: "source-reported aggregate technical signal",
+      evidence: evidence.data,
+    },
+  };
+}
+
+function deriveFinnhubNewsSentimentSignal(
+  evidence: ProviderEnvelope<unknown>,
+): RawSignal | null {
+  if (
+    evidence.source !== "Finnhub" ||
+    evidence.category !== "news-sentiment"
+  ) {
+    return null;
+  }
+
+  const first = rows(evidence)[0];
+  if (!first) return null;
+
+  const sentiment =
+    first.sentiment &&
+    typeof first.sentiment === "object" &&
+    !Array.isArray(first.sentiment)
+      ? (first.sentiment as Record<string, unknown>)
+      : null;
+  if (!sentiment) return null;
+
+  let bullish = finiteNonNegative(sentiment.bullishPercent);
+  let bearish = finiteNonNegative(sentiment.bearishPercent);
+
+  if (Math.max(bullish, bearish) > 1) {
+    bullish /= 100;
+    bearish /= 100;
+  }
+
+  const total = bullish + bearish;
+  if (total <= 0) return null;
+
+  const direction: SignalDirection =
+    bullish > bearish
+      ? "bullish"
+      : bearish > bullish
+        ? "bearish"
+        : "neutral";
+  const strength =
+    direction === "neutral" ? 0 : Math.abs(bullish - bearish) / total;
+  const confidence = Math.min(1, total);
+
+  return {
+    source: evidence.source,
+    category: evidence.category,
+    direction,
+    strength,
+    confidence,
+    timestamp: evidence.retrievedAt,
+    raw: {
+      method: "source-reported news sentiment percentages",
+      evidence: evidence.data,
+    },
+  };
+}
+
 function deriveIntrinioFlowSignal(
   evidence: ProviderEnvelope<unknown>,
 ): RawSignal | null {
@@ -421,6 +547,18 @@ export function deriveSignalsFromEvidence(
     const finnhubAnalyst = deriveFinnhubAnalystSignal(item);
     if (finnhubAnalyst) {
       signals.push(finnhubAnalyst);
+      continue;
+    }
+
+    const finnhubTechnical = deriveFinnhubTechnicalSignal(item);
+    if (finnhubTechnical) {
+      signals.push(finnhubTechnical);
+      continue;
+    }
+
+    const finnhubNewsSentiment = deriveFinnhubNewsSentimentSignal(item);
+    if (finnhubNewsSentiment) {
+      signals.push(finnhubNewsSentiment);
       continue;
     }
 

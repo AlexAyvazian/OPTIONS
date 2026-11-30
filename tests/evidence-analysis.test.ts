@@ -105,6 +105,73 @@ describe("deriveSignalsFromEvidence", () => {
     });
   });
 
+
+  it("derives Finnhub's aggregate technical signal from its published signal and counts", () => {
+    const evidence = envelope("Finnhub", "technical-analysis", [
+      {
+        technicalAnalysis: {
+          count: { buy: 70, neutral: 20, sell: 10 },
+          signal: "buy",
+        },
+        trend: { adx: 28, trending: true },
+      },
+    ]);
+
+    const signals = deriveSignalsFromEvidence([evidence]);
+
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toMatchObject({
+      source: "Finnhub",
+      category: "technical-analysis",
+      direction: "bullish",
+      strength: 0.7,
+      confidence: 1,
+      timestamp: "2026-11-30T08:00:00.000Z",
+    });
+    expect(signals[0].raw).toEqual({
+      method: "source-reported aggregate technical signal",
+      evidence: evidence.data,
+    });
+  });
+
+  it("derives Finnhub news sentiment from published bullish and bearish percentages", () => {
+    const evidence = envelope("Finnhub", "news-sentiment", [
+      {
+        sentiment: {
+          bullishPercent: 0.75,
+          bearishPercent: 0.25,
+        },
+        symbol: "NVDA",
+      },
+    ]);
+
+    const signals = deriveSignalsFromEvidence([evidence]);
+
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toMatchObject({
+      source: "Finnhub",
+      category: "news-sentiment",
+      direction: "bullish",
+      strength: 0.5,
+      confidence: 1,
+      timestamp: "2026-11-30T08:00:00.000Z",
+    });
+    expect(signals[0].raw).toEqual({
+      method: "source-reported news sentiment percentages",
+      evidence: evidence.data,
+    });
+  });
+
+  it("does not turn support/resistance levels into a directional provider recommendation", () => {
+    const signals = deriveSignalsFromEvidence([
+      envelope("Finnhub", "support-resistance", [
+        { levels: [180, 190, 205] },
+      ]),
+    ]);
+
+    expect(signals).toEqual([]);
+  });
+
   it("aggregates Intrinio source-reported flow sentiment by trade value", () => {
     const evidence = envelope("Intrinio", "options-flow", [
       {
