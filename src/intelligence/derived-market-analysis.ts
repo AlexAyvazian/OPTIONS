@@ -43,14 +43,36 @@ export interface PriceTargetAnalysis {
   sourceCount: number;
 }
 
+export type RsiCondition =
+  | "overbought"
+  | "oversold"
+  | "neutral"
+  | "unavailable";
+
+export interface RsiAnalysis {
+  source: string | null;
+  value: number | null;
+  timestamp: string | null;
+  condition: RsiCondition;
+  oversoldThreshold: number;
+  overboughtThreshold: number;
+}
+
+export interface TechnicalDerivedAnalysis {
+  rsi: RsiAnalysis;
+}
+
 export interface DerivedMarketAnalysis {
   livePrice: LivePriceAnalysis;
   priceTarget: PriceTargetAnalysis;
+  technical: TechnicalDerivedAnalysis;
 }
 
 export interface DerivedMarketAnalysisOptions {
   liveAgreementThresholdPct?: number;
   priceTargetDirectionThresholdPct?: number;
+  rsiOversoldThreshold?: number;
+  rsiOverboughtThreshold?: number;
 }
 
 function asRows(
@@ -209,6 +231,83 @@ function priceTargetPoint(
   return null;
 }
 
+
+function latestAlphaVantageRsi(
+  evidence: ProviderEnvelope<unknown>[],
+  oversoldThreshold: number,
+  overboughtThreshold: number,
+): RsiAnalysis {
+  const unavailable: RsiAnalysis = {
+    source: null,
+    value: null,
+    timestamp: null,
+    condition: "unavailable",
+    oversoldThreshold,
+    overboughtThreshold,
+  };
+
+  for (const item of evidence) {
+    if (
+      item.source !== "Alpha Vantage" ||
+      item.category !== "technical-indicator"
+    ) {
+      continue;
+    }
+
+    const candidates = asRows(item)
+      .map((row) => {
+        const value =
+          typeof row.rsi === "number"
+            ? row.rsi
+            : typeof row.rsi === "string"
+              ? Number(row.rsi)
+              : NaN;
+        const timestamp =
+          typeof row.timestamp === "string" ? row.timestamp : null;
+        const parsed = timestamp == null ? NaN : Date.parse(timestamp);
+
+        if (
+          !Number.isFinite(value) ||
+          value < 0 ||
+          value > 100 ||
+          !Number.isFinite(parsed)
+        ) {
+          return null;
+        }
+
+        return { value, timestamp, parsed };
+      })
+      .filter(
+        (
+          row,
+        ): row is { value: number; timestamp: string; parsed: number } =>
+          row != null,
+      )
+      .sort((a, b) => b.parsed - a.parsed);
+
+    const latest = candidates[0];
+    if (!latest) continue;
+
+    const condition: RsiCondition =
+      latest.value >= overboughtThreshold
+        ? "overbought"
+        : latest.value <= oversoldThreshold
+          ? "oversold"
+          : "neutral";
+
+    return {
+      source: item.source,
+      value: latest.value,
+      timestamp: latest.timestamp,
+      condition,
+      oversoldThreshold,
+      overboughtThreshold,
+    };
+  }
+
+  return unavailable;
+}
+
 export function deriveMarketAnalysis(
   evidence: ProviderEnvelope<unknown>[],
   options: DerivedMarketAnalysisOptions = {},
@@ -217,6 +316,8 @@ export function deriveMarketAnalysis(
     options.liveAgreementThresholdPct ?? 0.25;
   const priceTargetDirectionThresholdPct =
     options.priceTargetDirectionThresholdPct ?? 5;
+  const rsiOversoldThreshold = options.rsiOversoldThreshold ?? 30;
+  const rsiOverboughtThreshold = options.rsiOverboughtThreshold ?? 70;
 
   const livePoints = evidence
     .map(livePricePoint)
@@ -271,6 +372,12 @@ export function deriveMarketAnalysis(
     }
   }
 
+  const rsi = latestAlphaVantageRsi(
+    evidence,
+    rsiOversoldThreshold,
+    rsiOverboughtThreshold,
+  );
+
   return {
     livePrice: {
       points: livePoints,
@@ -288,6 +395,9 @@ export function deriveMarketAnalysis(
       direction,
       thresholdPct: priceTargetDirectionThresholdPct,
       sourceCount: targetPoints.length,
+    },
+    technical: {
+      rsi,
     },
   };
 }
