@@ -23,6 +23,7 @@ export interface FreshnessThresholds {
   "live-market": number;
   "options-chain": number;
   "options-flow": number;
+  "technical-indicator": number;
 }
 
 export interface FreshnessOptions {
@@ -45,12 +46,14 @@ const DEFAULT_THRESHOLDS: FreshnessThresholds = {
   "live-market": 30_000,
   "options-chain": 60_000,
   "options-flow": 120_000,
+  "technical-indicator": 600_000,
 };
 
 const REALTIME_CATEGORIES = new Set<ProviderCategory>([
   "live-market",
   "options-chain",
   "options-flow",
+  "technical-indicator",
 ]);
 
 const SOURCE_TIMESTAMP_KEYS: Record<string, Set<string>> = {
@@ -70,6 +73,7 @@ const SOURCE_TIMESTAMP_KEYS: Record<string, Set<string>> = {
   Intrinio: new Set(["timestamp"]),
   Benzinga: new Set(["updated"]),
   Finnhub: new Set(["t"]),
+  "Alpha Vantage": new Set(["timestamp"]),
   "Unusual Whales": new Set([
     "created_at",
     "start_time",

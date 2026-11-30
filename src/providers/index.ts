@@ -10,3 +10,4 @@ export * from "./alpaca.js";
 export * from "./massive.js";
 export * from "./benzinga.js";
 export * from "./finnhub.js";
+export * from "./alpha-vantage.js";

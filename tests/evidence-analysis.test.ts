@@ -282,6 +282,60 @@ describe("deriveSignalsFromEvidence", () => {
     });
   });
 
+
+  it("derives Alpha Vantage news sentiment only from its ticker-specific published labels", () => {
+    const evidence = envelope("Alpha Vantage", "news-sentiment", [
+      {
+        time_published: "20261130T073000",
+        ticker_sentiment: [
+          {
+            ticker: "NVDA",
+            relevance_score: "0.8",
+            ticker_sentiment_score: "0.35",
+            ticker_sentiment_label: "Bullish",
+          },
+        ],
+      },
+      {
+        time_published: "20261130T072500",
+        ticker_sentiment: [
+          {
+            ticker: "NVDA",
+            relevance_score: "0.2",
+            ticker_sentiment_score: "-0.2",
+            ticker_sentiment_label: "Somewhat-Bearish",
+          },
+        ],
+      },
+    ]);
+
+    const signals = deriveSignalsFromEvidence([evidence]);
+
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toMatchObject({
+      source: "Alpha Vantage",
+      category: "news-sentiment",
+      direction: "bullish",
+      strength: 0.6,
+      confidence: 1,
+      timestamp: "2026-11-30T08:00:00.000Z",
+    });
+    expect(signals[0].raw).toEqual({
+      method: "source-reported ticker sentiment labels weighted by relevance",
+      evidence: evidence.data,
+    });
+  });
+
+  it("does not misrepresent Alpha Vantage RSI as a provider recommendation", () => {
+    const signals = deriveSignalsFromEvidence([
+      envelope("Alpha Vantage", "technical-indicator", [
+        { timestamp: "2026-11-30T07:55:00.000Z", rsi: 75 },
+      ]),
+    ]);
+
+    expect(signals).toEqual([]);
+  });
+
   it("does not manufacture directional signals from raw market or option-chain evidence", () => {
     const signals = deriveSignalsFromEvidence([
       envelope("Alpaca", "live-market", [

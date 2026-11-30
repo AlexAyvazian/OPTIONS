@@ -211,6 +211,97 @@ function deriveFinnhubAnalystSignal(
 }
 
 
+
+function alphaVantageSentimentDirection(
+  label: unknown,
+): SignalDirection | null {
+  if (typeof label !== "string") return null;
+
+  const value = label.trim().toLowerCase().replace(/_/g, "-");
+
+  if (value === "bullish" || value === "somewhat-bullish") {
+    return "bullish";
+  }
+
+  if (value === "bearish" || value === "somewhat-bearish") {
+    return "bearish";
+  }
+
+  if (value === "neutral") return "neutral";
+  return null;
+}
+
+function deriveAlphaVantageNewsSentimentSignal(
+  evidence: ProviderEnvelope<unknown>,
+): RawSignal | null {
+  if (
+    evidence.source !== "Alpha Vantage" ||
+    evidence.category !== "news-sentiment"
+  ) {
+    return null;
+  }
+
+  let bullish = 0;
+  let bearish = 0;
+  let neutral = 0;
+
+  for (const article of rows(evidence)) {
+    const entries = Array.isArray(article.ticker_sentiment)
+      ? article.ticker_sentiment
+      : [];
+
+    for (const entry of entries) {
+      if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
+
+      const record = entry as Record<string, unknown>;
+      const direction = alphaVantageSentimentDirection(
+        record.ticker_sentiment_label,
+      );
+      if (!direction) continue;
+
+      const relevance = finiteNonNegative(record.relevance_score);
+      if (relevance <= 0) continue;
+
+      if (direction === "bullish") bullish += relevance;
+      if (direction === "bearish") bearish += relevance;
+      if (direction === "neutral") neutral += relevance;
+    }
+  }
+
+  const directional = bullish + bearish;
+  const total = directional + neutral;
+
+  if (total <= 0 || directional <= 0) return null;
+
+  const direction: SignalDirection =
+    bullish > bearish
+      ? "bullish"
+      : bearish > bullish
+        ? "bearish"
+        : "neutral";
+  const strengthRaw =
+    direction === "neutral"
+      ? 0
+      : Math.abs(bullish - bearish) / directional;
+  const confidenceRaw = Math.min(1, directional / total);
+  const strength = Math.round(strengthRaw * 1_000_000) / 1_000_000;
+  const confidence = Math.round(confidenceRaw * 1_000_000) / 1_000_000;
+
+  return {
+    source: evidence.source,
+    category: evidence.category,
+    direction,
+    strength,
+    confidence,
+    timestamp: evidence.retrievedAt,
+    raw: {
+      method:
+        "source-reported ticker sentiment labels weighted by relevance",
+      evidence: evidence.data,
+    },
+  };
+}
+
 function technicalDirection(signal: unknown): SignalDirection | null {
   if (typeof signal !== "string") return null;
 
@@ -547,6 +638,13 @@ export function deriveSignalsFromEvidence(
     const finnhubAnalyst = deriveFinnhubAnalystSignal(item);
     if (finnhubAnalyst) {
       signals.push(finnhubAnalyst);
+      continue;
+    }
+
+    const alphaVantageNews =
+      deriveAlphaVantageNewsSentimentSignal(item);
+    if (alphaVantageNews) {
+      signals.push(alphaVantageNews);
       continue;
     }
 

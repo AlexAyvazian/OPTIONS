@@ -136,6 +136,51 @@ describe("deriveMarketAnalysis", () => {
     });
   });
 
+
+  it("exposes Alpha Vantage RSI as an OptionGuard-derived technical condition", () => {
+    const result = deriveMarketAnalysis([
+      envelope("Alpha Vantage", "technical-indicator", [
+        { timestamp: "2026-11-30T08:40:00.000Z", rsi: 72.5 },
+        { timestamp: "2026-11-30T08:35:00.000Z", rsi: 68.2 },
+      ]),
+    ]);
+
+    expect(result.technical.rsi).toEqual({
+      source: "Alpha Vantage",
+      value: 72.5,
+      timestamp: "2026-11-30T08:40:00.000Z",
+      condition: "overbought",
+      oversoldThreshold: 30,
+      overboughtThreshold: 70,
+    });
+  });
+
+  it("labels RSI oversold, neutral, or unavailable without turning it into a provider recommendation", () => {
+    const oversold = deriveMarketAnalysis([
+      envelope("Alpha Vantage", "technical-indicator", [
+        { timestamp: "2026-11-30T08:40:00.000Z", rsi: 25 },
+      ]),
+    ]);
+    expect(oversold.technical.rsi.condition).toBe("oversold");
+
+    const neutral = deriveMarketAnalysis([
+      envelope("Alpha Vantage", "technical-indicator", [
+        { timestamp: "2026-11-30T08:40:00.000Z", rsi: 55 },
+      ]),
+    ]);
+    expect(neutral.technical.rsi.condition).toBe("neutral");
+
+    const unavailable = deriveMarketAnalysis([]);
+    expect(unavailable.technical.rsi).toEqual({
+      source: null,
+      value: null,
+      timestamp: null,
+      condition: "unavailable",
+      oversoldThreshold: 30,
+      overboughtThreshold: 70,
+    });
+  });
+
   it("ignores nonpositive and nonnumeric market values", () => {
     const result = deriveMarketAnalysis([
       envelope("Tradier", "live-market", [{ last: 0 }]),

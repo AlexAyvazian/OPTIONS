@@ -467,6 +467,58 @@ describe("buildEvidenceSnapshot", () => {
     expect(finnhub.getNewsSentiment).toHaveBeenCalledWith("NVDA");
   });
 
+
+  it("collects Alpha Vantage news sentiment and realtime RSI independently", async () => {
+    const alphaVantage = {
+      getNewsSentiment: vi.fn(async () =>
+        envelope("Alpha Vantage", "news-sentiment", [
+          {
+            time_published: "20261130T083000",
+            ticker_sentiment: [
+              {
+                ticker: "NVDA",
+                relevance_score: "0.95",
+                ticker_sentiment_score: "0.35",
+                ticker_sentiment_label: "Bullish",
+              },
+            ],
+          },
+        ]),
+      ),
+      getRsi: vi.fn(async () =>
+        envelope("Alpha Vantage", "technical-indicator", [
+          { timestamp: "2026-11-30T08:40:00.000Z", rsi: 68.5 },
+        ]),
+      ),
+    };
+
+    const result = await buildEvidenceSnapshot({
+      symbol: "NVDA",
+      clients: { alphaVantage },
+      now: () => new Date("2026-11-30T08:45:00.000Z"),
+    });
+
+    expect(result.evidence.map((item) => item.category)).toEqual([
+      "news-sentiment",
+      "technical-indicator",
+    ]);
+    expect(result.evidence.map((item) => item.source)).toEqual([
+      "Alpha Vantage",
+      "Alpha Vantage",
+    ]);
+    expect(alphaVantage.getNewsSentiment).toHaveBeenCalledWith(
+      "NVDA",
+      "20261129T0845",
+      50,
+    );
+    expect(alphaVantage.getRsi).toHaveBeenCalledWith("NVDA", {
+      interval: "5min",
+      timePeriod: 14,
+      seriesType: "close",
+      entitlement: "realtime",
+    });
+  });
+
   it("requires a ticker symbol and does not silently create an empty workspace", async () => {
     await expect(
       buildEvidenceSnapshot({

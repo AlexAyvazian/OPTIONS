@@ -11,7 +11,8 @@ export type ProviderCategory =
   | "price-targets"
   | "technical-analysis"
   | "support-resistance"
-  | "news-sentiment";
+  | "news-sentiment"
+  | "technical-indicator";
 
 export interface ProviderEnvelope<T> {
   source: string;

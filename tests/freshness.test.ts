@@ -177,6 +177,34 @@ describe("assessEvidenceFreshness", () => {
     expect(result.ageMs).toBe(-60000);
   });
 
+
+  it("gates Alpha Vantage realtime RSI by the indicator timestamp", () => {
+    const result = assessEvidenceFreshness(
+      envelope("Alpha Vantage", "technical-indicator", [
+        { timestamp: "2026-11-30T07:25:00.000Z", rsi: 68.5 },
+      ]),
+      now,
+    );
+
+    expect(result).toMatchObject({
+      status: "fresh",
+      observedAt: "2026-11-30T07:25:00.000Z",
+      ageMs: 300000,
+      maxAgeMs: 600000,
+    });
+  });
+
+  it("rejects stale Alpha Vantage RSI from the decision-eligible set", () => {
+    const evidence = envelope("Alpha Vantage", "technical-indicator", [
+      { timestamp: "2026-11-30T07:10:00.000Z", rsi: 75 },
+    ]);
+
+    const result = partitionDecisionEvidence([evidence], now);
+
+    expect(result.eligible).toEqual([]);
+    expect(result.rejected[0].freshness.status).toBe("stale");
+  });
+
   it("marks non-realtime evidence not-applicable rather than stale", () => {
     const result = assessEvidenceFreshness(
       envelope("Financial Modeling Prep", "analyst-ratings", [
