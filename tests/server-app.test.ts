@@ -33,6 +33,12 @@ describe("createAppRequestHandler", () => {
     expect(html).toContain('id="options-pc-volume"');
     expect(html).toContain('id="options-pc-oi"');
     expect(html).toContain('id="options-source-list"');
+    expect(html).toContain('id="ownership-derived"');
+    expect(html).toContain('id="insider-purchases"');
+    expect(html).toContain('id="insider-sales"');
+    expect(html).toContain('id="senate-trades"');
+    expect(html).toContain('id="house-trades"');
+    expect(html).toContain('id="ownership-detail"');
   });
 
   it("serves browser assets with the expected content types", async () => {
@@ -57,6 +63,7 @@ describe("createAppRequestHandler", () => {
     expect(script).toContain("renderRawEvidence");
     expect(script).toContain("renderDerivedMarket");
     expect(script).toContain("renderDerivedOptions");
+    expect(script).toContain("renderOwnershipActivity");
     expect(script).toContain("derived-rsi-condition");
   });
 
