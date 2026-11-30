@@ -29,6 +29,14 @@ export interface BenzingaClient {
     symbol: string,
     pageSize?: number,
   ): Promise<ProviderEnvelope<JsonRecord[]>>;
+  getEarnings(
+    symbol: string,
+    pageSize?: number,
+  ): Promise<ProviderEnvelope<JsonRecord[]>>;
+  getGuidance(
+    symbol: string,
+    pageSize?: number,
+  ): Promise<ProviderEnvelope<JsonRecord[]>>;
 }
 
 function required(name: string, value: string): string {
@@ -147,6 +155,34 @@ export function createBenzingaClient(
           pageSize: String(pageSize),
         },
         (raw) => arrayRows(raw?.option_activity),
+      );
+    },
+
+    getEarnings(symbol, pageSize = 50) {
+      return request(
+        "/api/v2.1/calendar/earnings",
+        "earnings-catalyst",
+        {
+          "parameters[tickers]": ticker(symbol),
+          page: "0",
+          pagesize: String(pageSize),
+          fields: "*",
+        },
+        (raw) => arrayRows(raw?.earnings),
+      );
+    },
+
+    getGuidance(symbol, pageSize = 50) {
+      return request(
+        "/api/v2.1/calendar/guidance",
+        "guidance-catalyst",
+        {
+          "parameters[tickers]": ticker(symbol),
+          page: "0",
+          pagesize: String(pageSize),
+          fields: "*",
+        },
+        (raw) => arrayRows(raw?.guidance),
       );
     },
   };
