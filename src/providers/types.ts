@@ -1,0 +1,24 @@
+export type ProviderCategory =
+  | "live-market"
+  | "options-chain"
+  | "options-expirations"
+  | "macro"
+  | "filings"
+  | "fundamentals";
+
+export interface ProviderEnvelope<T> {
+  source: string;
+  category: ProviderCategory;
+  retrievedAt: string;
+  data: T;
+  raw: unknown;
+}
+
+export type FetchLike = (
+  input: string | URL | Request,
+  init?: RequestInit,
+) => Promise<Response>;
+
+export interface Clock {
+  (): Date;
+}
