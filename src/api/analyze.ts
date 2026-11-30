@@ -113,6 +113,7 @@ export function createAnalyzeHandler(
           analysis: result.analysis,
           derived: result.derived,
           options: result.options,
+          ownership: result.ownership,
         },
         200,
       );
