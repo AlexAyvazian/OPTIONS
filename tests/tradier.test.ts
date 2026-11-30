@@ -17,7 +17,7 @@ describe("Tradier provider", () => {
         },
       },
     };
-    const fetchImpl = vi.fn(async () =>
+    const fetchImpl = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) =>
       new Response(JSON.stringify(raw), {
         status: 200,
         headers: { "content-type": "application/json" },
@@ -58,7 +58,7 @@ describe("Tradier provider", () => {
       open_interest: 500,
       greeks: { delta: 0.45, gamma: 0.02, theta: -0.11, vega: 0.2, mid_iv: 0.31 },
     };
-    const fetchImpl = vi.fn(async () =>
+    const fetchImpl = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) =>
       new Response(JSON.stringify({ options: { option } }), { status: 200 }),
     );
 
@@ -84,7 +84,7 @@ describe("Tradier provider", () => {
         ],
       },
     };
-    const fetchImpl = vi.fn(async () =>
+    const fetchImpl = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) =>
       new Response(JSON.stringify(raw), { status: 200 }),
     );
 
@@ -103,7 +103,7 @@ describe("Tradier provider", () => {
   });
 
   it("returns an empty list for an empty Tradier option-chain response", async () => {
-    const fetchImpl = vi.fn(async () =>
+    const fetchImpl = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) =>
       new Response(JSON.stringify({ options: null }), { status: 200 }),
     );
     const client = createTradierClient({ accessToken: "token", fetchImpl, now: fixedNow });
@@ -114,7 +114,7 @@ describe("Tradier provider", () => {
   });
 
   it("throws a provider-aware HTTP error on a failed request", async () => {
-    const fetchImpl = vi.fn(async () =>
+    const fetchImpl = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) =>
       new Response(JSON.stringify({ fault: { faultstring: "invalid token" } }), {
         status: 401,
         statusText: "Unauthorized",
