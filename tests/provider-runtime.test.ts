@@ -5,6 +5,8 @@ describe("createProviderRuntime", () => {
   it("instantiates every currently supported provider when its credentials are present", () => {
     const runtime = createProviderRuntime({
       TRADIER_ACCESS_TOKEN: "tradier-secret",
+      ALPACA_API_KEY_ID: "alpaca-key",
+      ALPACA_API_SECRET: "alpaca-secret",
       FRED_API_KEY: "fred-secret",
       SEC_USER_AGENT: "OptionGuard research@example.com",
       UNUSUAL_WHALES_API_KEY: "uw-secret",
@@ -13,6 +15,7 @@ describe("createProviderRuntime", () => {
     });
 
     expect(Object.keys(runtime.clients).sort()).toEqual([
+      "alpaca",
       "fmp",
       "fred",
       "intrinio",
@@ -25,6 +28,12 @@ describe("createProviderRuntime", () => {
       {
         id: "tradier",
         name: "Tradier",
+        configured: true,
+        missing: [],
+      },
+      {
+        id: "alpaca",
+        name: "Alpaca",
         configured: true,
         missing: [],
       },
@@ -73,6 +82,10 @@ describe("createProviderRuntime", () => {
       configured: true,
       missing: [],
     });
+    expect(runtime.status.find((item) => item.id === "alpaca")).toMatchObject({
+      configured: false,
+      missing: ["ALPACA_API_KEY_ID", "ALPACA_API_SECRET"],
+    });
     expect(runtime.status.find((item) => item.id === "intrinio")).toMatchObject({
       configured: false,
       missing: ["INTRINIO_API_KEY"],
@@ -96,6 +109,8 @@ describe("createProviderRuntime", () => {
   it("never exposes credential values in provider status output", () => {
     const secrets = {
       TRADIER_ACCESS_TOKEN: "tradier-super-secret",
+      ALPACA_API_KEY_ID: "alpaca-key-super-secret",
+      ALPACA_API_SECRET: "alpaca-secret-super-secret",
       FRED_API_KEY: "fred-super-secret",
       SEC_USER_AGENT: "OptionGuard private-contact@example.com",
       UNUSUAL_WHALES_API_KEY: "uw-super-secret",
@@ -107,6 +122,8 @@ describe("createProviderRuntime", () => {
     const serializedStatus = JSON.stringify(runtime.status);
 
     expect(serializedStatus).not.toContain("tradier-super-secret");
+    expect(serializedStatus).not.toContain("alpaca-key-super-secret");
+    expect(serializedStatus).not.toContain("alpaca-secret-super-secret");
     expect(serializedStatus).not.toContain("fred-super-secret");
     expect(serializedStatus).not.toContain("uw-super-secret");
     expect(serializedStatus).not.toContain("intrinio-super-secret");
