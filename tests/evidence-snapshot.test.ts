@@ -286,6 +286,46 @@ describe("buildEvidenceSnapshot", () => {
     );
   });
 
+
+  it("collects Massive stock and options evidence independently", async () => {
+    const massive = {
+      getStockSnapshot: vi.fn(async () =>
+        envelope("Massive", "live-market", [
+          { ticker: "NVDA", lastTrade: { p: 190.11 } },
+        ]),
+      ),
+      getOptionChain: vi.fn(async () =>
+        envelope("Massive", "options-chain", [
+          {
+            details: { ticker: "O:NVDA261218C00200000", strike_price: 200 },
+            implied_volatility: 0.41,
+          },
+        ]),
+      ),
+    };
+
+    const result = await buildEvidenceSnapshot({
+      symbol: "NVDA",
+      expiration: "2026-12-18",
+      clients: { massive },
+      now: fixedNow,
+    });
+
+    expect(result.evidence.map((item) => item.category)).toEqual([
+      "live-market",
+      "options-chain",
+    ]);
+    expect(result.evidence.map((item) => item.source)).toEqual([
+      "Massive",
+      "Massive",
+    ]);
+    expect(massive.getStockSnapshot).toHaveBeenCalledWith("NVDA");
+    expect(massive.getOptionChain).toHaveBeenCalledWith(
+      "NVDA",
+      "2026-12-18",
+    );
+  });
+
   it("requires a ticker symbol and does not silently create an empty workspace", async () => {
     await expect(
       buildEvidenceSnapshot({
