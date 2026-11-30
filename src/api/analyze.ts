@@ -112,6 +112,7 @@ export function createAnalyzeHandler(
           snapshot: result.snapshot,
           analysis: result.analysis,
           derived: result.derived,
+          options: result.options,
         },
         200,
       );
