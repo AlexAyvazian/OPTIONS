@@ -103,6 +103,13 @@ describe("createAnalyzeHandler", () => {
       latestDisclosureDate: null,
     });
     expect(body.ownership.insider.recordCount).toBe(0);
+    expect(body.aiDecision).toEqual({
+      status: "unconfigured",
+      model: null,
+      responseId: null,
+      decision: null,
+      error: null,
+    });
     expect(body.options).toEqual({
       sources: [],
       crossSource: {

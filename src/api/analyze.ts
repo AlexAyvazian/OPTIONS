@@ -114,6 +114,7 @@ export function createAnalyzeHandler(
           derived: result.derived,
           options: result.options,
           ownership: result.ownership,
+          aiDecision: result.aiDecision,
         },
         200,
       );

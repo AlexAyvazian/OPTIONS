@@ -159,6 +159,13 @@ describe("createTradingWorkspace", () => {
         },
       },
     });
+    expect(result.aiDecision).toEqual({
+      status: "unconfigured",
+      model: null,
+      responseId: null,
+      decision: null,
+      error: null,
+    });
     expect(result.options).toEqual({
       sources: [],
       crossSource: {
@@ -245,6 +252,170 @@ describe("createTradingWorkspace", () => {
     ]);
   });
 
+
+  it("adds an optional validated OpenAI decision explanation without replacing deterministic analysis", async () => {
+    const decision = {
+      summary: "Bullish source evidence is offset by event risk; wait for a cleaner entry.",
+      stance: "wait",
+      confidence: 76,
+      action: "wait",
+      timeHorizon: "short-term",
+      keyReasons: ["Analyst evidence is bullish"],
+      risks: ["Earnings risk is elevated"],
+      conflicts: ["Bullish source evidence versus event timing"],
+      entryConditions: ["Wait for a cleaner entry"],
+      invalidationConditions: ["Fresh source evidence turns bearish"],
+      evidenceUsed: [
+        { source: "Financial Modeling Prep", category: "analyst-ratings" },
+      ],
+    };
+
+    const fetchImpl = vi.fn(
+      async (input: string | URL | Request, _init?: RequestInit) => {
+        const url = new URL(String(input));
+
+        if (url.origin === "https://api.openai.com") {
+          return new Response(
+            JSON.stringify({
+              id: "resp_workspace",
+              model: "gpt-6.2-sol",
+              output: [
+                {
+                  type: "message",
+                  content: [
+                    {
+                      type: "output_text",
+                      text: JSON.stringify(decision),
+                    },
+                  ],
+                },
+              ],
+            }),
+            { status: 200 },
+          );
+        }
+
+        if (
+          url.pathname === "/stable/news/stock" ||
+          url.pathname === "/stable/price-target-consensus" ||
+          url.pathname === "/stable/insider-trading/search" ||
+          url.pathname === "/stable/insider-trading/statistics" ||
+          url.pathname === "/stable/senate-trades" ||
+          url.pathname === "/stable/house-trades"
+        ) {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+
+        if (url.pathname === "/stable/grades-consensus") {
+          return new Response(
+            JSON.stringify([
+              {
+                symbol: "NVDA",
+                strongBuy: 20,
+                buy: 60,
+                hold: 20,
+                sell: 0,
+                strongSell: 0,
+                consensus: "Buy",
+              },
+            ]),
+            { status: 200 },
+          );
+        }
+
+        throw new Error("Unexpected URL: " + url.origin + url.pathname);
+      },
+    );
+
+    const workspace = createTradingWorkspace(
+      {
+        FMP_API_KEY: "fmp-provider-secret",
+        OPENAI_API_KEY: "openai-secret",
+        OPENAI_MODEL: "gpt-6.2-sol",
+      },
+      { fetchImpl, now: fixedNow },
+    );
+
+    const result = await workspace.analyze({ symbol: "NVDA" });
+
+    expect(result.analysis.synthesis.bias).toBe("bullish");
+    expect(result.aiDecision).toEqual({
+      status: "completed",
+      model: "gpt-6.2-sol",
+      responseId: "resp_workspace",
+      decision,
+      error: null,
+    });
+
+    const openAiCall = fetchImpl.mock.calls.find(
+      ([input]) => new URL(String(input)).origin === "https://api.openai.com",
+    );
+    expect(openAiCall).toBeDefined();
+    expect(String(openAiCall?.[1]?.body)).not.toContain("fmp-provider-secret");
+    expect(String(openAiCall?.[1]?.body)).not.toContain("openai-secret");
+  });
+
+  it("keeps deterministic analysis available when the optional AI call fails", async () => {
+    const fetchImpl = vi.fn(
+      async (input: string | URL | Request, _init?: RequestInit) => {
+        const url = new URL(String(input));
+
+        if (url.origin === "https://api.openai.com") {
+          return new Response(
+            JSON.stringify({ error: { message: "model temporarily unavailable" } }),
+            { status: 503, statusText: "Service Unavailable" },
+          );
+        }
+
+        if (
+          url.pathname === "/stable/news/stock" ||
+          url.pathname === "/stable/price-target-consensus" ||
+          url.pathname === "/stable/insider-trading/search" ||
+          url.pathname === "/stable/insider-trading/statistics" ||
+          url.pathname === "/stable/senate-trades" ||
+          url.pathname === "/stable/house-trades"
+        ) {
+          return new Response(JSON.stringify([]), { status: 200 });
+        }
+
+        if (url.pathname === "/stable/grades-consensus") {
+          return new Response(
+            JSON.stringify([
+              {
+                symbol: "AAPL",
+                strongBuy: 10,
+                buy: 50,
+                hold: 30,
+                sell: 10,
+                strongSell: 0,
+                consensus: "Buy",
+              },
+            ]),
+            { status: 200 },
+          );
+        }
+
+        throw new Error("Unexpected URL: " + url.origin + url.pathname);
+      },
+    );
+
+    const workspace = createTradingWorkspace(
+      {
+        FMP_API_KEY: "fmp-key",
+        OPENAI_API_KEY: "openai-key",
+      },
+      { fetchImpl, now: fixedNow },
+    );
+
+    const result = await workspace.analyze({ symbol: "AAPL" });
+
+    expect(result.analysis.synthesis.bias).toBe("bullish");
+    expect(result.aiDecision.status).toBe("failed");
+    expect(result.aiDecision.decision).toBeNull();
+    expect(result.aiDecision.error).toContain("503");
+    expect(result.aiDecision.error).not.toContain("openai-key");
+  });
+
   it("returns a neutral analysis with provider status when no feeds are configured", async () => {
     const workspace = createTradingWorkspace({}, { now: fixedNow });
     const result = await workspace.analyze({ symbol: "SPY" });
@@ -252,6 +423,7 @@ describe("createTradingWorkspace", () => {
     expect(result.snapshot.evidence).toEqual([]);
     expect(result.snapshot.failures).toEqual([]);
     expect(result.analysis.signals).toEqual([]);
+    expect(result.aiDecision.status).toBe("unconfigured");
     expect(result.derived.livePrice.referencePrice).toBeNull();
     expect(result.derived.priceTarget.medianTarget).toBeNull();
     expect(result.analysis.synthesis).toMatchObject({
