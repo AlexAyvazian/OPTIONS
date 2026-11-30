@@ -1,3 +1,8 @@
+import { buildAiDecisionContext } from "../ai/decision-context.js";
+import {
+  createOpenAiDecisionClient,
+  type AiDecision,
+} from "../ai/openai-decision.js";
 import {
   createProviderRuntime,
   type Environment,
@@ -32,12 +37,36 @@ export interface TradingWorkspaceRequest {
   cik?: string | number;
 }
 
+export type AiDecisionState =
+  | {
+      status: "unconfigured";
+      model: null;
+      responseId: null;
+      decision: null;
+      error: null;
+    }
+  | {
+      status: "completed";
+      model: string;
+      responseId: string | null;
+      decision: AiDecision;
+      error: null;
+    }
+  | {
+      status: "failed";
+      model: string;
+      responseId: null;
+      decision: null;
+      error: string;
+    };
+
 export interface TradingWorkspaceResult {
   snapshot: EvidenceSnapshot;
   analysis: EvidenceAnalysis;
   derived: DerivedMarketAnalysis;
   options: DerivedOptionsAnalysis;
   ownership: OwnershipActivityAnalysis;
+  aiDecision: AiDecisionState;
 }
 
 export interface TradingWorkspace {
@@ -56,6 +85,15 @@ export function createTradingWorkspace(
     ...options,
     now: clock,
   });
+  const openAiApiKey = env.OPENAI_API_KEY?.trim();
+  const openAiModel = env.OPENAI_MODEL?.trim() || "gpt-6.2-sol";
+  const openAiClient = openAiApiKey
+    ? createOpenAiDecisionClient({
+        apiKey: openAiApiKey,
+        model: openAiModel,
+        fetchImpl: options.fetchImpl,
+      })
+    : null;
 
   return {
     providerStatus: runtime.status,
@@ -83,12 +121,57 @@ export function createTradingWorkspace(
         analysis.decisionEvidence,
       );
 
+      let aiDecision: AiDecisionState = {
+        status: "unconfigured",
+        model: null,
+        responseId: null,
+        decision: null,
+        error: null,
+      };
+
+      if (openAiClient) {
+        try {
+          const context = buildAiDecisionContext({
+            symbol: snapshot.symbol,
+            generatedAt: snapshot.generatedAt,
+            evidence: analysis.decisionEvidence,
+            analysis,
+            derived,
+            options,
+            ownership,
+            failures: snapshot.failures,
+          });
+          const result = await openAiClient.analyze(context);
+          aiDecision = {
+            status: "completed",
+            model: result.model,
+            responseId: result.responseId,
+            decision: result.decision,
+            error: null,
+          };
+        } catch (error) {
+          const rawMessage =
+            error instanceof Error ? error.message : String(error);
+          const safeMessage = openAiApiKey
+            ? rawMessage.split(openAiApiKey).join("[redacted]")
+            : rawMessage;
+          aiDecision = {
+            status: "failed",
+            model: openAiModel,
+            responseId: null,
+            decision: null,
+            error: safeMessage,
+          };
+        }
+      }
+
       return {
         snapshot,
         analysis,
         derived,
         options,
         ownership,
+        aiDecision,
       };
     },
   };
