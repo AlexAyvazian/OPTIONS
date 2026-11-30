@@ -74,6 +74,37 @@ describe("deriveSignalsFromEvidence", () => {
     });
   });
 
+
+  it("derives a Finnhub analyst signal from published recommendation counts", () => {
+    const evidence = envelope("Finnhub", "analyst-ratings", [
+      {
+        symbol: "NVDA",
+        strongBuy: 10,
+        buy: 60,
+        hold: 25,
+        sell: 5,
+        strongSell: 0,
+        period: "2026-11-01",
+      },
+    ]);
+
+    const signals = deriveSignalsFromEvidence([evidence]);
+
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toMatchObject({
+      source: "Finnhub",
+      category: "analyst-ratings",
+      direction: "bullish",
+      strength: 0.7,
+      confidence: 1,
+      timestamp: "2026-11-30T08:00:00.000Z",
+    });
+    expect(signals[0].raw).toEqual({
+      method: "source-reported recommendation counts",
+      evidence: evidence.data,
+    });
+  });
+
   it("aggregates Intrinio source-reported flow sentiment by trade value", () => {
     const evidence = envelope("Intrinio", "options-flow", [
       {
