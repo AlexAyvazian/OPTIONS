@@ -156,6 +156,60 @@ function timestampMs(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
+
+function deriveFinnhubAnalystSignal(
+  evidence: ProviderEnvelope<unknown>,
+): RawSignal | null {
+  if (
+    evidence.source !== "Finnhub" ||
+    evidence.category !== "analyst-ratings"
+  ) {
+    return null;
+  }
+
+  const first = rows(evidence)[0];
+  if (!first) return null;
+
+  const strongBuy = finiteNonNegative(first.strongBuy);
+  const buy = finiteNonNegative(first.buy);
+  const hold = finiteNonNegative(first.hold);
+  const sell = finiteNonNegative(first.sell);
+  const strongSell = finiteNonNegative(first.strongSell);
+
+  const bullish = strongBuy + buy;
+  const bearish = sell + strongSell;
+  const total = bullish + bearish + hold;
+
+  if (total <= 0) return null;
+
+  let direction: SignalDirection;
+  let strength: number;
+
+  if (bullish >= bearish && bullish >= hold) {
+    direction = "bullish";
+    strength = bullish / total;
+  } else if (bearish >= bullish && bearish >= hold) {
+    direction = "bearish";
+    strength = bearish / total;
+  } else {
+    direction = "neutral";
+    strength = hold / total;
+  }
+
+  return {
+    source: evidence.source,
+    category: evidence.category,
+    direction,
+    strength,
+    confidence: 1,
+    timestamp: evidence.retrievedAt,
+    raw: {
+      method: "source-reported recommendation counts",
+      evidence: evidence.data,
+    },
+  };
+}
+
 function deriveIntrinioFlowSignal(
   evidence: ProviderEnvelope<unknown>,
 ): RawSignal | null {
@@ -364,6 +418,12 @@ export function deriveSignalsFromEvidence(
   const signals: RawSignal[] = [];
 
   for (const item of evidence) {
+    const finnhubAnalyst = deriveFinnhubAnalystSignal(item);
+    if (finnhubAnalyst) {
+      signals.push(finnhubAnalyst);
+      continue;
+    }
+
     const fmpAnalyst = deriveFmpAnalystSignal(item);
     if (fmpAnalyst) {
       signals.push(fmpAnalyst);
