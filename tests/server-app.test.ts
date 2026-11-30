@@ -24,6 +24,9 @@ describe("createAppRequestHandler", () => {
     expect(html).toContain('id="derived-target-upside"');
     expect(html).toContain('id="derived-rsi"');
     expect(html).toContain('id="derived-rsi-condition"');
+    expect(html).toContain('id="derived-next-earnings"');
+    expect(html).toContain('id="derived-earnings-risk"');
+    expect(html).toContain('id="derived-guidance-date"');
   });
 
   it("serves browser assets with the expected content types", async () => {

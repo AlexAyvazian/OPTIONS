@@ -60,8 +60,11 @@ export function createTradingWorkspace(
         now: clock,
       });
 
-      const analysis = analyzeEvidence(snapshot.evidence, clock());
-      const derived = deriveMarketAnalysis(analysis.decisionEvidence);
+      const analysisNow = clock();
+      const analysis = analyzeEvidence(snapshot.evidence, analysisNow);
+      const derived = deriveMarketAnalysis(analysis.decisionEvidence, {
+        now: analysisNow,
+      });
 
       return {
         snapshot,

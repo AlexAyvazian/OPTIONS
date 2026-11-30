@@ -12,7 +12,9 @@ export type ProviderCategory =
   | "technical-analysis"
   | "support-resistance"
   | "news-sentiment"
-  | "technical-indicator";
+  | "technical-indicator"
+  | "earnings-catalyst"
+  | "guidance-catalyst";
 
 export interface ProviderEnvelope<T> {
   source: string;
