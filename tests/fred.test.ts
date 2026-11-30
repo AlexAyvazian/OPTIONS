@@ -11,7 +11,7 @@ describe("FRED provider", () => {
         { date: "2026-11-28", value: "." },
       ],
     };
-    const fetchImpl = vi.fn(async () =>
+    const fetchImpl = vi.fn(async (_input: string | URL | Request, _init?: RequestInit) =>
       new Response(JSON.stringify(raw), { status: 200 }),
     );
 
