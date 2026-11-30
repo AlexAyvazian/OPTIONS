@@ -63,6 +63,7 @@ describe("Alpha Vantage provider", () => {
       "Meta Data": {
         "1: Symbol": "NVDA",
         "2: Indicator": "Relative Strength Index (RSI)",
+        "5: Time Zone": "UTC",
       },
       "Technical Analysis: RSI": {
         "2026-11-30 08:40": { RSI: "68.5" },
