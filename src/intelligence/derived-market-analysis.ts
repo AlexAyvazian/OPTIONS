@@ -62,10 +62,37 @@ export interface TechnicalDerivedAnalysis {
   rsi: RsiAnalysis;
 }
 
+export type EarningsRisk =
+  | "imminent"
+  | "near"
+  | "clear"
+  | "unavailable";
+
+export interface EarningsCatalystAnalysis {
+  source: string | null;
+  date: string | null;
+  time: string | null;
+  daysUntil: number | null;
+  risk: EarningsRisk;
+  confirmed: boolean | null;
+}
+
+export interface GuidanceCatalystAnalysis {
+  source: string | null;
+  latestDate: string | null;
+  recordCount: number;
+}
+
+export interface CatalystDerivedAnalysis {
+  earnings: EarningsCatalystAnalysis;
+  guidance: GuidanceCatalystAnalysis;
+}
+
 export interface DerivedMarketAnalysis {
   livePrice: LivePriceAnalysis;
   priceTarget: PriceTargetAnalysis;
   technical: TechnicalDerivedAnalysis;
+  catalysts: CatalystDerivedAnalysis;
 }
 
 export interface DerivedMarketAnalysisOptions {
@@ -73,6 +100,7 @@ export interface DerivedMarketAnalysisOptions {
   priceTargetDirectionThresholdPct?: number;
   rsiOversoldThreshold?: number;
   rsiOverboughtThreshold?: number;
+  now?: Date;
 }
 
 function asRows(
@@ -308,6 +336,137 @@ function latestAlphaVantageRsi(
   return unavailable;
 }
 
+
+function startOfUtcDay(value: Date): number {
+  return Date.UTC(
+    value.getUTCFullYear(),
+    value.getUTCMonth(),
+    value.getUTCDate(),
+  );
+}
+
+function parseCalendarDate(value: unknown): number | null {
+  if (typeof value !== "string") return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return null;
+
+  const timestamp = Date.UTC(
+    Number(match[1]),
+    Number(match[2]) - 1,
+    Number(match[3]),
+  );
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
+function confirmedValue(value: unknown): boolean | null {
+  if (value === true || value === 1 || value === "1") return true;
+  if (value === false || value === 0 || value === "0") return false;
+  return null;
+}
+
+function deriveCatalysts(
+  evidence: ProviderEnvelope<unknown>[],
+  now: Date,
+): CatalystDerivedAnalysis {
+  const today = startOfUtcDay(now);
+  const earningsCandidates: Array<{
+    source: string;
+    date: string;
+    dateMs: number;
+    time: string | null;
+    confirmed: boolean | null;
+  }> = [];
+
+  let guidanceSource: string | null = null;
+  let latestGuidanceDate: string | null = null;
+  let latestGuidanceMs = -Infinity;
+  let guidanceRecordCount = 0;
+
+  for (const item of evidence) {
+    if (
+      item.source === "Benzinga" &&
+      item.category === "earnings-catalyst"
+    ) {
+      for (const row of asRows(item)) {
+        const dateMs = parseCalendarDate(row.date);
+        if (dateMs == null || dateMs < today) continue;
+
+        earningsCandidates.push({
+          source: item.source,
+          date: String(row.date),
+          dateMs,
+          time:
+            typeof row.time === "string" && row.time.trim()
+              ? row.time.trim()
+              : null,
+          confirmed: confirmedValue(row.date_confirmed),
+        });
+      }
+    }
+
+    if (
+      item.source === "Benzinga" &&
+      item.category === "guidance-catalyst"
+    ) {
+      const guidanceRows = asRows(item);
+      guidanceRecordCount += guidanceRows.length;
+
+      for (const row of guidanceRows) {
+        const dateMs = parseCalendarDate(row.date);
+        if (dateMs == null || dateMs <= latestGuidanceMs) continue;
+
+        latestGuidanceMs = dateMs;
+        latestGuidanceDate = String(row.date);
+        guidanceSource = item.source;
+      }
+    }
+  }
+
+  earningsCandidates.sort((a, b) => a.dateMs - b.dateMs);
+  const nextEarnings = earningsCandidates[0];
+
+  let earnings: EarningsCatalystAnalysis;
+
+  if (!nextEarnings) {
+    earnings = {
+      source: null,
+      date: null,
+      time: null,
+      daysUntil: null,
+      risk: "unavailable",
+      confirmed: null,
+    };
+  } else {
+    const daysUntil = Math.round(
+      (nextEarnings.dateMs - today) / (24 * 60 * 60 * 1000),
+    );
+    const risk: EarningsRisk =
+      daysUntil <= 7
+        ? "imminent"
+        : daysUntil <= 30
+          ? "near"
+          : "clear";
+
+    earnings = {
+      source: nextEarnings.source,
+      date: nextEarnings.date,
+      time: nextEarnings.time,
+      daysUntil,
+      risk,
+      confirmed: nextEarnings.confirmed,
+    };
+  }
+
+  return {
+    earnings,
+    guidance: {
+      source: guidanceSource,
+      latestDate: latestGuidanceDate,
+      recordCount: guidanceRecordCount,
+    },
+  };
+}
+
 export function deriveMarketAnalysis(
   evidence: ProviderEnvelope<unknown>[],
   options: DerivedMarketAnalysisOptions = {},
@@ -318,6 +477,7 @@ export function deriveMarketAnalysis(
     options.priceTargetDirectionThresholdPct ?? 5;
   const rsiOversoldThreshold = options.rsiOversoldThreshold ?? 30;
   const rsiOverboughtThreshold = options.rsiOverboughtThreshold ?? 70;
+  const now = options.now ?? new Date();
 
   const livePoints = evidence
     .map(livePricePoint)
@@ -377,6 +537,7 @@ export function deriveMarketAnalysis(
     rsiOversoldThreshold,
     rsiOverboughtThreshold,
   );
+  const catalysts = deriveCatalysts(evidence, now);
 
   return {
     livePrice: {
@@ -399,5 +560,6 @@ export function deriveMarketAnalysis(
     technical: {
       rsi,
     },
+    catalysts,
   };
 }
