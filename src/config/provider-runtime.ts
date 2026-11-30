@@ -1,4 +1,5 @@
 import type { EvidenceSnapshotClients } from "../intelligence/evidence-snapshot.js";
+import { createAlpacaClient } from "../providers/alpaca.js";
 import { createFmpClient } from "../providers/fmp.js";
 import { createIntrinioClient } from "../providers/intrinio.js";
 import { createFredClient } from "../providers/fred.js";
@@ -10,7 +11,14 @@ import type { Clock, FetchLike } from "../providers/types.js";
 export type Environment = Record<string, string | undefined>;
 
 export interface ProviderStatus {
-  id: "tradier" | "unusualWhales" | "intrinio" | "fmp" | "fred" | "sec";
+  id:
+    | "tradier"
+    | "alpaca"
+    | "unusualWhales"
+    | "intrinio"
+    | "fmp"
+    | "fred"
+    | "sec";
   name: string;
   configured: boolean;
   missing: string[];
@@ -48,6 +56,27 @@ export function createProviderRuntime(
   if (tradierToken) {
     clients.tradier = createTradierClient({
       accessToken: tradierToken,
+      fetchImpl: options.fetchImpl,
+      now: options.now,
+    });
+  }
+
+  const alpacaApiKeyId = value(env, "ALPACA_API_KEY_ID");
+  const alpacaApiSecret = value(env, "ALPACA_API_SECRET");
+  const alpacaMissing = [
+    ...(alpacaApiKeyId ? [] : ["ALPACA_API_KEY_ID"]),
+    ...(alpacaApiSecret ? [] : ["ALPACA_API_SECRET"]),
+  ];
+  status.push({
+    id: "alpaca",
+    name: "Alpaca",
+    configured: alpacaMissing.length === 0,
+    missing: alpacaMissing,
+  });
+  if (alpacaApiKeyId && alpacaApiSecret) {
+    clients.alpaca = createAlpacaClient({
+      apiKeyId: alpacaApiKeyId,
+      apiSecretKey: alpacaApiSecret,
       fetchImpl: options.fetchImpl,
       now: options.now,
     });

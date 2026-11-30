@@ -6,3 +6,4 @@ export * from "./sec.js";
 export * from "./unusual-whales.js";
 export * from "./fmp.js";
 export * from "./intrinio.js";
+export * from "./alpaca.js";
