@@ -404,6 +404,30 @@ describe("buildEvidenceSnapshot", () => {
           { symbol: "NVDA", targetMean: 225.4, targetMedian: 230 },
         ]),
       ),
+      getAggregateIndicator: vi.fn(async () =>
+        envelope("Finnhub", "technical-analysis", [
+          {
+            technicalAnalysis: {
+              count: { buy: 7, neutral: 2, sell: 1 },
+              signal: "buy",
+            },
+            trend: { adx: 27.2, trending: true },
+          },
+        ]),
+      ),
+      getSupportResistance: vi.fn(async () =>
+        envelope("Finnhub", "support-resistance", [
+          { levels: [180.5, 190, 205.25] },
+        ]),
+      ),
+      getNewsSentiment: vi.fn(async () =>
+        envelope("Finnhub", "news-sentiment", [
+          {
+            sentiment: { bullishPercent: 0.75, bearishPercent: 0.25 },
+            symbol: "NVDA",
+          },
+        ]),
+      ),
     };
 
     const result = await buildEvidenceSnapshot({
@@ -417,8 +441,14 @@ describe("buildEvidenceSnapshot", () => {
       "news",
       "analyst-ratings",
       "price-targets",
+      "technical-analysis",
+      "support-resistance",
+      "news-sentiment",
     ]);
     expect(result.evidence.map((item) => item.source)).toEqual([
+      "Finnhub",
+      "Finnhub",
+      "Finnhub",
       "Finnhub",
       "Finnhub",
       "Finnhub",
@@ -432,6 +462,9 @@ describe("buildEvidenceSnapshot", () => {
     );
     expect(finnhub.getRecommendationTrends).toHaveBeenCalledWith("NVDA");
     expect(finnhub.getPriceTarget).toHaveBeenCalledWith("NVDA");
+    expect(finnhub.getAggregateIndicator).toHaveBeenCalledWith("NVDA", "5");
+    expect(finnhub.getSupportResistance).toHaveBeenCalledWith("NVDA", "5");
+    expect(finnhub.getNewsSentiment).toHaveBeenCalledWith("NVDA");
   });
 
   it("requires a ticker symbol and does not silently create an empty workspace", async () => {
