@@ -101,7 +101,7 @@ export function createMassiveClient(
           throw new Error("Massive pagination next_url changed origin");
         }
 
-        const raw = await requestJson<any>({
+        const raw: any = await requestJson<any>({
           source: SOURCE,
           url: currentUrl,
           fetchImpl,
@@ -111,7 +111,7 @@ export function createMassiveClient(
         pages.push(raw);
         data.push(...results(raw?.results));
 
-        const next =
+        const next: string | undefined =
           typeof raw?.next_url === "string" && raw.next_url.trim()
             ? raw.next_url.trim()
             : undefined;
