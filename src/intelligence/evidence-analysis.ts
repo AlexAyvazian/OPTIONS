@@ -136,8 +136,23 @@ function intrinioDirection(sentiment: unknown): SignalDirection | null {
 }
 
 function timestampMs(value: unknown): number | null {
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || value <= 0) return null;
+    if (value >= 1e17) return Math.round(value / 1_000_000);
+    if (value >= 1e14) return Math.round(value / 1_000);
+    if (value >= 1e11) return Math.round(value);
+    if (value >= 1e8) return Math.round(value * 1_000);
+    return null;
+  }
+
   if (typeof value !== "string" || !value.trim()) return null;
-  const parsed = Date.parse(value);
+
+  const clean = value.trim();
+  if (/^\d+(?:\.\d+)?$/.test(clean)) {
+    return timestampMs(Number(clean));
+  }
+
+  const parsed = Date.parse(clean);
   return Number.isFinite(parsed) ? parsed : null;
 }
 
@@ -211,6 +226,138 @@ function deriveIntrinioFlowSignal(
   };
 }
 
+
+function deriveBenzingaAnalystSignal(
+  evidence: ProviderEnvelope<unknown>,
+): RawSignal | null {
+  if (
+    evidence.source !== "Benzinga" ||
+    evidence.category !== "analyst-ratings"
+  ) {
+    return null;
+  }
+
+  const first = rows(evidence)[0];
+  if (!first) return null;
+
+  const aggregate =
+    first.aggregate_ratings &&
+    typeof first.aggregate_ratings === "object" &&
+    !Array.isArray(first.aggregate_ratings)
+      ? (first.aggregate_ratings as Record<string, unknown>)
+      : null;
+
+  const direction = analystDirection(first.consensus_rating);
+  if (!aggregate || !direction) return null;
+
+  const strongBuy = finiteNonNegative(aggregate.strong_buy);
+  const buy = finiteNonNegative(aggregate.buy);
+  const hold = finiteNonNegative(aggregate.hold);
+  const sell = finiteNonNegative(aggregate.sell);
+  const strongSell = finiteNonNegative(aggregate.strong_sell);
+  const total = strongBuy + buy + hold + sell + strongSell;
+
+  if (total <= 0) return null;
+
+  let strength: number;
+
+  if (direction === "bullish") {
+    strength = (strongBuy + buy) / total;
+  } else if (direction === "bearish") {
+    strength = (sell + strongSell) / total;
+  } else {
+    strength = hold / total;
+  }
+
+  const updatedAt = timestampMs(first.updated_at);
+
+  return {
+    source: evidence.source,
+    category: evidence.category,
+    direction,
+    strength,
+    confidence: 1,
+    timestamp:
+      updatedAt == null
+        ? evidence.retrievedAt
+        : new Date(updatedAt).toISOString(),
+    raw: {
+      method: "source-reported analyst consensus",
+      evidence: evidence.data,
+    },
+  };
+}
+
+function deriveBenzingaFlowSignal(
+  evidence: ProviderEnvelope<unknown>,
+): RawSignal | null {
+  if (
+    evidence.source !== "Benzinga" ||
+    evidence.category !== "options-flow"
+  ) {
+    return null;
+  }
+
+  let bullish = 0;
+  let bearish = 0;
+  let neutral = 0;
+  let latestTimestampMs: number | null = null;
+
+  for (const row of rows(evidence)) {
+    const direction = intrinioDirection(row.sentiment);
+    if (!direction) continue;
+
+    const value = finiteNonNegative(row.cost_basis);
+    if (value <= 0) continue;
+
+    if (direction === "bullish") bullish += value;
+    if (direction === "bearish") bearish += value;
+    if (direction === "neutral") neutral += value;
+
+    const parsedTimestamp = timestampMs(row.updated);
+    if (
+      parsedTimestamp != null &&
+      (latestTimestampMs == null || parsedTimestamp > latestTimestampMs)
+    ) {
+      latestTimestampMs = parsedTimestamp;
+    }
+  }
+
+  const directional = bullish + bearish;
+  const total = directional + neutral;
+
+  if (total <= 0 || directional <= 0) return null;
+
+  const direction: SignalDirection =
+    bullish > bearish
+      ? "bullish"
+      : bearish > bullish
+        ? "bearish"
+        : "neutral";
+
+  const strength =
+    direction === "neutral"
+      ? 0
+      : Math.abs(bullish - bearish) / directional;
+  const confidence = directional / total;
+
+  return {
+    source: evidence.source,
+    category: evidence.category,
+    direction,
+    strength,
+    confidence,
+    timestamp:
+      latestTimestampMs == null
+        ? evidence.retrievedAt
+        : new Date(latestTimestampMs).toISOString(),
+    raw: {
+      method: "source-reported sentiment weighted by cost_basis",
+      evidence: evidence.data,
+    },
+  };
+}
+
 export function deriveSignalsFromEvidence(
   evidence: ProviderEnvelope<unknown>[],
 ): RawSignal[] {
@@ -223,9 +370,21 @@ export function deriveSignalsFromEvidence(
       continue;
     }
 
+    const benzingaAnalyst = deriveBenzingaAnalystSignal(item);
+    if (benzingaAnalyst) {
+      signals.push(benzingaAnalyst);
+      continue;
+    }
+
     const intrinioFlow = deriveIntrinioFlowSignal(item);
     if (intrinioFlow) {
       signals.push(intrinioFlow);
+      continue;
+    }
+
+    const benzingaFlow = deriveBenzingaFlowSignal(item);
+    if (benzingaFlow) {
+      signals.push(benzingaFlow);
     }
   }
 
