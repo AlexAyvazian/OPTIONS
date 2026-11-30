@@ -112,6 +112,30 @@ describe("Massive provider", () => {
     expect(result.raw).toEqual({ pages: [page1, page2] });
   });
 
+
+  it("refuses a cross-origin next_url before re-sending the API credential", async () => {
+    const raw = {
+      status: "OK",
+      results: [],
+      next_url: "https://example.com/steal?cursor=1",
+    };
+    const fetchImpl = vi.fn(
+      async (_input: string | URL | Request, _init?: RequestInit) =>
+        new Response(JSON.stringify(raw), { status: 200 }),
+    );
+
+    const client = createMassiveClient({
+      apiKey: "massive-key",
+      fetchImpl,
+      now: fixedNow,
+    });
+
+    await expect(
+      client.getOptionChain("AAPL", "2026-12-18"),
+    ).rejects.toThrow(/origin/i);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it("rejects a repeated next_url instead of looping forever", async () => {
     const repeated = {
       status: "OK",
