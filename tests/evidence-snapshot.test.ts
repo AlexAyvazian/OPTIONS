@@ -326,6 +326,53 @@ describe("buildEvidenceSnapshot", () => {
     );
   });
 
+
+  it("collects Benzinga news, analyst, and unusual-options evidence independently", async () => {
+    const benzinga = {
+      getNews: vi.fn(async () =>
+        envelope("Benzinga", "news", [{ title: "NVDA headline" }]),
+      ),
+      getConsensusRatings: vi.fn(async () =>
+        envelope("Benzinga", "analyst-ratings", [
+          { consensus_rating: "BUY", aggregate_ratings: { buy: 12, hold: 5, sell: 2 } },
+        ]),
+      ),
+      getRatings: vi.fn(async () =>
+        envelope("Benzinga", "analyst-ratings", [
+          { action_company: "Upgrades", rating_current: "Buy" },
+        ]),
+      ),
+      getOptionActivity: vi.fn(async () =>
+        envelope("Benzinga", "options-flow", [
+          { ticker: "NVDA", sentiment: "BULLISH", cost_basis: "450000", updated: 1796026440 },
+        ]),
+      ),
+    };
+
+    const result = await buildEvidenceSnapshot({
+      symbol: "NVDA",
+      clients: { benzinga },
+      now: fixedNow,
+    });
+
+    expect(result.evidence.map((item) => item.category)).toEqual([
+      "news",
+      "analyst-ratings",
+      "analyst-ratings",
+      "options-flow",
+    ]);
+    expect(result.evidence.map((item) => item.source)).toEqual([
+      "Benzinga",
+      "Benzinga",
+      "Benzinga",
+      "Benzinga",
+    ]);
+    expect(benzinga.getNews).toHaveBeenCalledWith("NVDA", 50);
+    expect(benzinga.getConsensusRatings).toHaveBeenCalledWith("NVDA");
+    expect(benzinga.getRatings).toHaveBeenCalledWith("NVDA", 100);
+    expect(benzinga.getOptionActivity).toHaveBeenCalledWith("NVDA", 100);
+  });
+
   it("requires a ticker symbol and does not silently create an empty workspace", async () => {
     await expect(
       buildEvidenceSnapshot({
