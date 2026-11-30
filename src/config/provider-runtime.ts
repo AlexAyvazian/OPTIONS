@@ -1,5 +1,6 @@
 import type { EvidenceSnapshotClients } from "../intelligence/evidence-snapshot.js";
 import { createFmpClient } from "../providers/fmp.js";
+import { createIntrinioClient } from "../providers/intrinio.js";
 import { createFredClient } from "../providers/fred.js";
 import { createSecClient } from "../providers/sec.js";
 import { createTradierClient } from "../providers/tradier.js";
@@ -9,7 +10,7 @@ import type { Clock, FetchLike } from "../providers/types.js";
 export type Environment = Record<string, string | undefined>;
 
 export interface ProviderStatus {
-  id: "tradier" | "unusualWhales" | "fmp" | "fred" | "sec";
+  id: "tradier" | "unusualWhales" | "intrinio" | "fmp" | "fred" | "sec";
   name: string;
   configured: boolean;
   missing: string[];
@@ -62,6 +63,21 @@ export function createProviderRuntime(
   if (unusualWhalesApiKey) {
     clients.unusualWhales = createUnusualWhalesClient({
       apiKey: unusualWhalesApiKey,
+      fetchImpl: options.fetchImpl,
+      now: options.now,
+    });
+  }
+
+  const intrinioApiKey = value(env, "INTRINIO_API_KEY");
+  status.push({
+    id: "intrinio",
+    name: "Intrinio",
+    configured: Boolean(intrinioApiKey),
+    missing: intrinioApiKey ? [] : ["INTRINIO_API_KEY"],
+  });
+  if (intrinioApiKey) {
+    clients.intrinio = createIntrinioClient({
+      apiKey: intrinioApiKey,
       fetchImpl: options.fetchImpl,
       now: options.now,
     });
