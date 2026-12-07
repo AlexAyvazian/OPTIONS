@@ -968,6 +968,7 @@ var SOURCE_TIMESTAMP_KEYS = {
     "ask_date",
     "updated_at"
   ]),
+  "MarketData.app": /* @__PURE__ */ new Set(["updated"]),
   Intrinio: /* @__PURE__ */ new Set(["timestamp"]),
   Benzinga: /* @__PURE__ */ new Set(["updated"]),
   Finnhub: /* @__PURE__ */ new Set(["t"]),
@@ -3042,6 +3043,10 @@ function createTradingWorkspace(env, options = {}) {
       const analysis = analyzeEvidence(snapshot.evidence, analysisNow);
       const derived = deriveMarketAnalysis(analysis.decisionEvidence, { now: analysisNow });
       const optionsAnalysis = deriveOptionsAnalysis(
+        snapshot.evidence,
+        derived.livePrice.referencePrice
+      );
+      const decisionOptionsAnalysis = deriveOptionsAnalysis(
         analysis.decisionEvidence,
         derived.livePrice.referencePrice
       );
@@ -3053,7 +3058,7 @@ function createTradingWorkspace(env, options = {}) {
         analysisNow
       );
       const news = analyzeNewsEvidence(analysis.decisionEvidence);
-      const primaryOptions = optionsAnalysis.sources.find((source) => source.source === "Tradier") ?? null;
+      const primaryOptions = decisionOptionsAnalysis.sources.find((source) => source.source === "MarketData.app") ?? null;
       const tradePlan = buildTradePlan({
         symbol: snapshot.symbol,
         referencePrice: derived.livePrice.referencePrice,
@@ -3214,36 +3219,24 @@ function numberOrNull3(value2) {
 }
 function timestampMs2(value2) {
   const numeric = numberOrNull3(value2);
-  if (numeric != null && numeric > 0) {
-    return numeric >= 1e12 ? numeric : numeric * 1e3;
-  }
-  if (typeof value2 === "string") {
-    const parsed = Date.parse(value2);
-    return Number.isFinite(parsed) ? parsed : null;
-  }
+  if (numeric != null && numeric > 0) return numeric >= 1e12 ? numeric : numeric * 1e3;
   return null;
 }
-function quoteFrom(rows3, symbol, now) {
-  const normalized = symbol.trim().toUpperCase();
-  for (const raw of rows3) {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) continue;
-    const row = raw;
-    const rowSymbol = typeof row.symbol === "string" ? row.symbol.trim().toUpperCase() : "";
-    if (rowSymbol !== normalized) continue;
-    const tradeMs = timestampMs2(row.trade_date);
-    const ageMs = tradeMs == null ? null : Math.max(0, now.getTime() - tradeMs);
-    return {
-      symbol: rowSymbol,
-      last: numberOrNull3(row.last),
-      bid: numberOrNull3(row.bid),
-      ask: numberOrNull3(row.ask),
-      volume: numberOrNull3(row.volume),
-      tradeTimestamp: tradeMs == null ? null : new Date(tradeMs).toISOString(),
-      ageMs,
-      fresh: ageMs != null && ageMs <= 3e4
-    };
-  }
-  return null;
+function finnhubQuote(rows3, symbol, now) {
+  const row = rows3.find((value2) => value2 && typeof value2 === "object" && !Array.isArray(value2));
+  if (!row) return null;
+  const tradeMs = timestampMs2(row.t);
+  const ageMs = tradeMs == null ? null : Math.max(0, now.getTime() - tradeMs);
+  return {
+    symbol: symbol.trim().toUpperCase(),
+    last: numberOrNull3(row.c),
+    bid: null,
+    ask: null,
+    volume: null,
+    tradeTimestamp: tradeMs == null ? null : new Date(tradeMs).toISOString(),
+    ageMs,
+    fresh: ageMs != null && ageMs <= 3e4
+  };
 }
 function createMonitorHandler(env, options = {}) {
   const runtime = createProviderRuntime(env, options);
@@ -3255,18 +3248,18 @@ function createMonitorHandler(env, options = {}) {
     const url = new URL(request.url);
     const symbol = url.searchParams.get("symbol")?.trim().toUpperCase();
     if (!symbol) return json({ error: "symbol query parameter is required" }, 400);
-    const option = url.searchParams.get("option")?.trim().toUpperCase() || null;
-    const tradier = runtime.clients.tradier;
-    if (!tradier) return json({ error: "Tradier is not configured" }, 503);
+    const finnhub = runtime.clients.finnhub;
+    if (!finnhub) return json({ error: "Finnhub is not configured" }, 503);
     try {
-      const symbols = option ? [symbol, option] : [symbol];
-      const envelope = await tradier.getQuotes(symbols, true);
+      const envelope = await finnhub.getQuote(symbol);
       const rows3 = Array.isArray(envelope.data) ? envelope.data : [];
       const observedAt = now();
       return json({
         generatedAt: observedAt.toISOString(),
-        underlying: quoteFrom(rows3, symbol, observedAt),
-        option: option ? quoteFrom(rows3, option, observedAt) : null
+        underlying: finnhubQuote(rows3, symbol, observedAt),
+        option: null,
+        optionQuoteAvailable: false,
+        note: "Read-only free stack monitors the underlying only; no brokerage or order API is connected."
       }, 200);
     } catch (error) {
       return json({
