@@ -1,5 +1,6 @@
 export type ProviderCategory =
   | "live-market"
+  | "market-bars"
   | "options-chain"
   | "options-expirations"
   | "macro"
@@ -18,7 +19,8 @@ export type ProviderCategory =
   | "insider-trades"
   | "insider-statistics"
   | "senate-trades"
-  | "house-trades";
+  | "house-trades"
+  | "social-announcement";
 
 export interface ProviderEnvelope<T> {
   source: string;
