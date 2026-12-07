@@ -162,13 +162,6 @@ function livePricePoint(
   const row = asRows(evidence)[0];
   if (!row) return null;
 
-  if (evidence.source === "Tradier") {
-    const price = finitePositive(row.last);
-    return price == null
-      ? null
-      : { source: evidence.source, price, field: "last" };
-  }
-
   if (evidence.source === "Alpaca") {
     const price = nestedNumber(row, "latestTrade", "p");
     return price == null
