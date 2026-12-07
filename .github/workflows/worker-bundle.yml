@@ -1,0 +1,24 @@
+name: worker-bundle
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install
+      - name: Bundle Cloudflare Worker
+        run: npx --yes esbuild@0.25.12 src/cloudflare/worker.ts --bundle --format=esm --platform=browser --target=es2022 --outfile=dist/worker.bundle.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: optionguard-worker
+          path: dist/worker.bundle.js
+          if-no-files-found: error
