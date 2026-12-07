@@ -32,6 +32,55 @@ describe("createAnalyzeHandler",()=>{
     expect(body.request.socialHandles).toEqual(["realDonaldTrump","WhiteHouse"]);
   });
 
+  it("returns MarketData-derived aggregates without redistributing raw option rows",async()=>{
+    const updated=Math.floor(Date.parse("2026-12-04T21:00:00Z")/1000);
+    const fetchImpl=vi.fn(async(input:string|URL|Request)=>{
+      const url=new URL(String(input));
+      if(url.pathname==="/v1/options/expirations/NVDA/"){
+        return new Response(JSON.stringify({
+          s:"ok",expirations:["2027-01-08"],updated,
+        }),{status:200});
+      }
+      if(url.pathname==="/v1/options/chain/NVDA/"){
+        return new Response(JSON.stringify({
+          s:"ok",
+          optionSymbol:["NVDA270108C00140000","NVDA270108P00140000"],
+          expiration:[
+            Math.floor(Date.parse("2027-01-08T00:00:00Z")/1000),
+            Math.floor(Date.parse("2027-01-08T00:00:00Z")/1000),
+          ],
+          side:["call","put"],strike:[140,140],
+          bid:[2.5,2.4],ask:[2.6,2.5],volume:[900,700],
+          openInterest:[4000,3500],iv:[.4,.41],
+          delta:[.52,-.48],gamma:[.04,.04],theta:[-.11,-.10],vega:[.08,.08],
+          updated:[updated,updated],
+        }),{status:203});
+      }
+      throw new Error("Unexpected URL: "+url.toString());
+    });
+    const handler=createAnalyzeHandler(
+      {MARKETDATA_TOKEN:"market-token"},
+      {fetchImpl,now:fixedNow},
+    );
+    const response=await handler(new Request(
+      "https://optionguard.test/api/analyze?symbol=NVDA"
+    ));
+    expect(response.status).toBe(200);
+    const body=await response.json();
+    expect(body.options.sources).toEqual([
+      expect.objectContaining({
+        source:"MarketData.app",contractCount:2,callCount:1,putCount:1,
+      }),
+    ]);
+    expect(body.options.sources[0]).not.toHaveProperty("atmCall");
+    expect(body.options.sources[0]).not.toHaveProperty("atmPut");
+    expect(body.options.sources[0]).not.toHaveProperty("bestCall");
+    expect(body.options.sources[0]).not.toHaveProperty("bestPut");
+    const serialized=JSON.stringify(body);
+    expect(serialized).not.toContain("NVDA270108C00140000");
+    expect(serialized).not.toContain("NVDA270108P00140000");
+  });
+
   it("returns 400 when symbol is missing",async()=>{
     const handler=createAnalyzeHandler({}, {now:fixedNow});
     const response=await handler(new Request("https://optionguard.test/api/analyze"));
