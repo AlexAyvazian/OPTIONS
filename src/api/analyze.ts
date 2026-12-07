@@ -111,6 +111,7 @@ export function createAnalyzeHandler(
     }
 
     const expiration=url.searchParams.get("expiration")?.trim()||undefined;
+    const profile=url.searchParams.get("profile")==="live"?"live":undefined;
     const macroSeries=parseMacroSeries(url.searchParams);
     const socialHandles=parseSocialHandles(url.searchParams);
 
@@ -122,6 +123,7 @@ export function createAnalyzeHandler(
       ...(cik?{cik}:{}),
       ...(accountSize!=null?{accountSize}:{}),
       ...(riskPct!=null?{riskPct}:{}),
+      ...(profile?{profile}:{}),
     };
 
     try{
