@@ -34,7 +34,7 @@ describe("OptionGuard Cloudflare evidence gateway",()=>{
       env,
     );
     expect(authorized.status).toBe(503);
-    expect(await authorized.json()).toEqual({error:"Tradier is not configured"});
+    expect(await authorized.json()).toEqual({error:"Finnhub is not configured"});
   });
 
   it("allows the configured static-site origin without exposing the shared secret",async()=>{
