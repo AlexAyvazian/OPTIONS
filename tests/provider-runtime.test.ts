@@ -9,20 +9,19 @@ describe("createProviderRuntime free-only production contract", () => {
       FINNHUB_API_KEY:"finnhub-secret",
       THE_NEWS_API_TOKEN:"news-secret",
       CURRENTS_API_KEY:"currents-secret",
-      FMP_API_KEY:"fmp-secret",
       FRED_API_KEY:"fred-secret",
       SEC_USER_AGENT:"OptionGuard research@example.com",
       PUBLIC_FEEDS_ENABLED:"true",
     });
 
     expect(Object.keys(runtime.clients).sort()).toEqual([
-      "currents","finnhub","fmp","fred","gdelt","sec","theNewsApi",
+      "bargoCongress","currents","finnhub","fred","gdelt","sec","theNewsApi",
       "tradier","truthSocial","twelveData",
     ]);
 
     expect(runtime.status.map((item)=>item.id)).toEqual([
       "tradier","twelveData","finnhub","theNewsApi","currents",
-      "gdelt","truthSocial","fmp","fred","sec",
+      "gdelt","truthSocial","bargoCongress","fred","sec",
     ]);
     expect(runtime.status.find((item)=>item.id==="gdelt")).toMatchObject({
       configured:true,missing:[],access:"free-keyless",
@@ -30,9 +29,7 @@ describe("createProviderRuntime free-only production contract", () => {
     expect(runtime.status.find((item)=>item.id==="truthSocial")).toMatchObject({
       configured:true,missing:[],access:"free-keyless",
     });
-    expect(runtime.status.find((item)=>item.id==="fmp")).toMatchObject({
-      configured:true,access:"optional-free-plan",
-    });
+    expect(runtime.status.find((item)=>item.id==="bargoCongress")).toMatchObject({configured:true,access:"free-keyless"});
   });
 
   it("does not require paid-provider credentials and reports only free-core missing keys", () => {
@@ -60,6 +57,9 @@ describe("createProviderRuntime free-only production contract", () => {
     expect(runtime.status.find((item)=>item.id==="truthSocial")).toMatchObject({
       configured:false,missing:["PUBLIC_FEEDS_ENABLED=true"],access:"free-keyless",
     });
+    expect(runtime.status.find((item)=>item.id==="bargoCongress")).toMatchObject({
+      configured:false,missing:["PUBLIC_FEEDS_ENABLED=true"],access:"free-keyless",
+    });
     expect(runtime.status.find((item)=>item.id==="fred")).toMatchObject({
       configured:false,missing:["FRED_API_KEY"],
     });
@@ -78,7 +78,6 @@ describe("createProviderRuntime free-only production contract", () => {
       FINNHUB_API_KEY:"finnhub-super-secret",
       THE_NEWS_API_TOKEN:"news-super-secret",
       CURRENTS_API_KEY:"currents-super-secret",
-      FMP_API_KEY:"fmp-super-secret",
       FRED_API_KEY:"fred-super-secret",
       SEC_USER_AGENT:"OptionGuard private-contact@example.com",
     };
