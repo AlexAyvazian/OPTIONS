@@ -33,6 +33,7 @@ export interface TradePlanInput {
   };
   accountSize?: number;
   riskPct?: number;
+  asOf?: Date;
 }
 
 export interface TradeContractPlan {
@@ -61,6 +62,16 @@ export interface PositionSizePlan {
   plannedMaxLoss: number;
 }
 
+export interface ExpectedMovePlan {
+  dte: number;
+  iv: number;
+  move: number;
+  movePct: number;
+  lower: number;
+  upper: number;
+  method: string;
+}
+
 export interface TradePlan {
   symbol: string;
   action: TradePlanAction;
@@ -68,6 +79,7 @@ export interface TradePlan {
   confidence: number;
   contract: TradeContractPlan | null;
   positionSize: PositionSizePlan | null;
+  expectedMove: ExpectedMovePlan | null;
   entryUnderlying: number | null;
   stopUnderlying: number | null;
   targetUnderlying: number | null;
@@ -173,6 +185,7 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
 
   let contract: TradeContractPlan | null = null;
   let positionSize: PositionSizePlan | null = null;
+  let expectedMove: ExpectedMovePlan | null = null;
 
   if (selected) {
     if (
@@ -209,6 +222,39 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
         selectionMethod:
           "nearest-to-money contract from the fresh primary options chain",
       };
+
+      if (
+        input.referencePrice != null &&
+        input.referencePrice > 0 &&
+        selected.iv != null &&
+        selected.iv > 0 &&
+        selected.expiration
+      ) {
+        const asOf = input.asOf ?? new Date();
+        const startUtc = Date.UTC(
+          asOf.getUTCFullYear(),
+          asOf.getUTCMonth(),
+          asOf.getUTCDate(),
+        );
+        const expirationUtc = Date.parse(selected.expiration + "T00:00:00Z");
+        const dte = Number.isFinite(expirationUtc)
+          ? Math.max(0, Math.round((expirationUtc - startUtc) / 86_400_000))
+          : 0;
+
+        if (dte > 0) {
+          const move = input.referencePrice * selected.iv * Math.sqrt(dte / 365);
+          expectedMove = {
+            dte,
+            iv: selected.iv,
+            move: round(move),
+            movePct: round((move / input.referencePrice) * 100),
+            lower: round(input.referencePrice - move),
+            upper: round(input.referencePrice + move),
+            method:
+              "OptionGuard one-standard-deviation approximation: underlying × IV × sqrt(DTE / 365)",
+          };
+        }
+      }
 
       if (
         input.accountSize != null &&
@@ -263,6 +309,7 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
     confidence: round(input.synthesis.confidence, 0),
     contract,
     positionSize,
+    expectedMove,
     entryUnderlying:
       input.referencePrice == null ? null : round(input.referencePrice),
     stopUnderlying:
