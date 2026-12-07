@@ -15,6 +15,7 @@ const base = {
   social: { highestSeverity: "none" as const, newestAgeMinutes: null },
   accountSize: 50000,
   riskPct: 1,
+  asOf: new Date("2026-12-07T14:30:00Z"),
 };
 
 describe("OptionGuard trade plan", () => {
@@ -28,6 +29,14 @@ describe("OptionGuard trade plan", () => {
     expect(result.positionSize?.contracts).toBe(1);
     expect(result.stopUnderlying).toBe(136);
     expect(result.targetUnderlying).toBe(146);
+    expect(result.expectedMove).toMatchObject({
+      dte: 11,
+      iv: 0.42,
+      move: 10.21,
+      lower: 129.79,
+      upper: 150.21,
+    });
+    expect(result.expectedMove?.movePct).toBe(7.29);
   });
 
   it("waits instead of chasing a fresh high-severity social catalyst", () => {
