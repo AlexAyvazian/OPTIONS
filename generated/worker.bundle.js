@@ -3109,6 +3109,38 @@ function parsePositiveNumber(value2, label, maximum) {
   }
   return parsed;
 }
+function publicSnapshot(snapshot) {
+  return {
+    ...snapshot,
+    evidence: snapshot.evidence.filter((item) => item.source !== "MarketData.app")
+  };
+}
+function publicAnalysis(analysis) {
+  return {
+    freshness: analysis.freshness,
+    signals: analysis.signals,
+    synthesis: analysis.synthesis
+  };
+}
+function publicOptions(options) {
+  return {
+    crossSource: options.crossSource,
+    sources: options.sources.map((source) => ({
+      source: source.source,
+      contractCount: source.contractCount,
+      callCount: source.callCount,
+      putCount: source.putCount,
+      totalVolume: source.totalVolume,
+      totalOpenInterest: source.totalOpenInterest,
+      putCallVolumeRatio: source.putCallVolumeRatio,
+      putCallOpenInterestRatio: source.putCallOpenInterestRatio,
+      medianSpreadPct: source.medianSpreadPct,
+      liquidity: source.liquidity,
+      bestCallScore: source.bestCallScore,
+      bestPutScore: source.bestPutScore
+    }))
+  };
+}
 function createAnalyzeHandler(env, options = {}) {
   const workspace = createTradingWorkspace(env, options);
   return async (request) => {
@@ -3158,10 +3190,10 @@ function createAnalyzeHandler(env, options = {}) {
       return jsonResponse({
         request: normalizedRequest,
         providerStatus: workspace.providerStatus,
-        snapshot: result.snapshot,
-        analysis: result.analysis,
+        snapshot: publicSnapshot(result.snapshot),
+        analysis: publicAnalysis(result.analysis),
         derived: result.derived,
-        options: result.options,
+        options: publicOptions(result.options),
         ownership: result.ownership,
         technicals: result.technicals,
         social: result.social,
