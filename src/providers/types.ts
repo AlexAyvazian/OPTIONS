@@ -20,7 +20,8 @@ export type ProviderCategory =
   | "insider-statistics"
   | "senate-trades"
   | "house-trades"
-  | "social-announcement";
+  | "social-announcement"
+  | "congress-trades";
 
 export interface ProviderEnvelope<T> {
   source: string;
