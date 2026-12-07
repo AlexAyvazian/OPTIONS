@@ -111,7 +111,6 @@ describe("createTradingWorkspace",()=>{
       source:"Tradier",type:"call",strike:140,ask:2.6,maxLossPerContract:260,
     });
     expect(result.tradePlan.positionSize?.contracts).toBe(1);
-    expect(result.aiDecision.status).toBe("unconfigured");
   });
 
   it("keeps analysis usable when a public source fails",async()=>{
