@@ -49,6 +49,7 @@ export interface TradingWorkspaceRequest {
   socialHandles?:string[];
   accountSize?:number;
   riskPct?:number;
+  profile?:"full"|"live";
 }
 
 export interface TradingWorkspaceResult {
@@ -85,6 +86,7 @@ export function createTradingWorkspace(
         macroSeries:request.macroSeries,
         cik:request.cik,
         socialHandles:request.socialHandles,
+        profile:request.profile,
         clients:runtime.clients,
         now:clock,
       });
