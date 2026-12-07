@@ -15,33 +15,29 @@ const envelope=<T>(
 });
 
 describe("buildEvidenceSnapshot free-first orchestration",()=>{
-  it("auto-selects a roughly 30-DTE Tradier expiration and collects the live chain",async()=>{
-    const tradier={
-      getQuotes:vi.fn(async()=>envelope("Tradier","live-market",[
-        {symbol:"NVDA",last:190,trade_date:1796653790000},
-      ])),
-      getOptionExpirations:vi.fn(async()=>envelope("Tradier","options-expirations",[
+  it("auto-selects a roughly 30-DTE MarketData expiration and collects the historical chain",async()=>{
+    const marketData={
+      getOptionExpirations:vi.fn(async()=>envelope("MarketData.app","options-expirations",[
         {date:"2026-12-11"},{date:"2026-12-18"},{date:"2027-01-08"},{date:"2027-02-19"},
       ])),
       getOptionChain:vi.fn(async(_symbol:string,expiration:string)=>
-        envelope("Tradier","options-chain",[
-          {symbol:"NVDA270108C00190000",expiration_date:expiration,strike:190,
-           bid:5,ask:5.2,trade_date:1796653790000},
+        envelope("MarketData.app","options-chain",[
+          {symbol:"NVDA270108C00190000",expiration,strike:190,bid:5,ask:5.2,updated:1796560000},
         ]),
       ),
     };
 
     const result=await buildEvidenceSnapshot({
-      symbol:" nvda ",clients:{tradier},now:fixedNow,
+      symbol:" nvda ",clients:{marketData},now:fixedNow,
       macroSeries:[],
       socialHandles:[],
     });
 
     expect(result.symbol).toBe("NVDA");
     expect(result.selectedExpiration).toBe("2027-01-08");
-    expect(tradier.getOptionChain).toHaveBeenCalledWith("NVDA","2027-01-08",true);
+    expect(marketData.getOptionChain).toHaveBeenCalledWith("NVDA","2027-01-08");
     expect(result.evidence.map((item)=>item.category)).toEqual([
-      "live-market","options-expirations","options-chain",
+      "options-expirations","options-chain",
     ]);
   });
 
