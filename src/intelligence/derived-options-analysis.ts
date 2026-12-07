@@ -190,6 +190,32 @@ function normalizeTradier(
   };
 }
 
+function normalizeMarketData(
+  source:string,
+  row:Record<string,unknown>,
+):NormalizedOptionContract{
+  const occ=parseOccSymbol(row.symbol);
+  const quote=quoteMetrics(row.bid,row.ask);
+  return {
+    source,
+    symbol:typeof row.symbol==="string"?row.symbol:null,
+    type:optionType(row.option_type)??occ?.type??null,
+    strike:positive(row.strike)??occ?.strike??null,
+    expiration:
+      typeof row.expiration==="string"
+        ?row.expiration
+        :(occ?.expiration??null),
+    ...quote,
+    volume:nonNegative(row.volume),
+    openInterest:nonNegative(row.open_interest),
+    iv:numberOrNull(row.iv),
+    delta:numberOrNull(row.delta),
+    gamma:numberOrNull(row.gamma),
+    theta:numberOrNull(row.theta),
+    vega:numberOrNull(row.vega),
+  };
+}
+
 function normalizeAlpaca(
   source: string,
   row: Record<string, unknown>,
@@ -295,6 +321,7 @@ function normalizeContract(
   row: Record<string, unknown>,
 ): NormalizedOptionContract | null {
   if (source === "Tradier") return normalizeTradier(source, row);
+  if (source === "MarketData.app") return normalizeMarketData(source, row);
   if (source === "Alpaca") return normalizeAlpaca(source, row);
   if (source === "Massive") return normalizeMassive(source, row);
   if (source === "Intrinio") return normalizeIntrinio(source, row);
