@@ -6,6 +6,9 @@ on:
       - main
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   bundle:
     runs-on: ubuntu-latest
@@ -16,9 +19,21 @@ jobs:
           node-version: 24
       - run: npm install
       - name: Bundle Cloudflare Worker
-        run: npx --yes esbuild@0.25.12 src/cloudflare/worker.ts --bundle --format=esm --platform=browser --target=es2022 --outfile=dist/worker.bundle.js
+        run: |
+          mkdir -p generated
+          npx --yes esbuild@0.25.12 src/cloudflare/worker.ts --bundle --format=esm --platform=browser --target=es2022 --outfile=generated/worker.bundle.js
       - uses: actions/upload-artifact@v4
         with:
           name: optionguard-worker
-          path: dist/worker.bundle.js
+          path: generated/worker.bundle.js
           if-no-files-found: error
+      - name: Persist verified Worker bundle
+        run: |
+          if git diff --quiet -- generated/worker.bundle.js && git ls-files --error-unmatch generated/worker.bundle.js >/dev/null 2>&1; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add generated/worker.bundle.js
+          git commit -m "build: update verified Cloudflare Worker bundle"
+          git push
