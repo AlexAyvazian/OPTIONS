@@ -73,6 +73,7 @@ const SOURCE_TIMESTAMP_KEYS: Record<string, Set<string>> = {
     "ask_date",
     "updated_at",
   ]),
+  "MarketData.app": new Set(["updated"]),
   Intrinio: new Set(["timestamp"]),
   Benzinga: new Set(["updated"]),
   Finnhub: new Set(["t"]),
