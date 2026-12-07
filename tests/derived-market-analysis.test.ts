@@ -17,7 +17,6 @@ const envelope = (
 describe("deriveMarketAnalysis", () => {
   it("builds a reference price from fresh multi-provider live-market evidence", () => {
     const result = deriveMarketAnalysis([
-      envelope("Tradier", "live-market", [{ symbol: "NVDA", last: 100 }]),
       envelope("Alpaca", "live-market", [
         { symbol: "NVDA", latestTrade: { p: 100 } },
       ]),
@@ -28,11 +27,10 @@ describe("deriveMarketAnalysis", () => {
     ]);
 
     expect(result.livePrice.referencePrice).toBe(100);
-    expect(result.livePrice.sourceCount).toBe(4);
+    expect(result.livePrice.sourceCount).toBe(3);
     expect(result.livePrice.agreement).toBe("aligned");
     expect(result.livePrice.thresholdPct).toBe(0.25);
     expect(result.livePrice.points).toEqual([
-      { source: "Tradier", price: 100, field: "last" },
       { source: "Alpaca", price: 100, field: "latestTrade.p" },
       { source: "Massive", price: 100.2, field: "lastTrade.p" },
       { source: "Finnhub", price: 100, field: "c" },
@@ -42,7 +40,7 @@ describe("deriveMarketAnalysis", () => {
 
   it("flags materially divergent live price feeds without choosing one provider as truth", () => {
     const result = deriveMarketAnalysis([
-      envelope("Tradier", "live-market", [{ last: 100 }]),
+      envelope("Alpaca", "live-market", [{ latestTrade: { p: 100 } }]),
       envelope("Finnhub", "live-market", [{ c: 102 }]),
     ]);
 
@@ -66,7 +64,7 @@ describe("deriveMarketAnalysis", () => {
 
   it("derives median analyst target upside from independent provider target fields", () => {
     const result = deriveMarketAnalysis([
-      envelope("Tradier", "live-market", [{ last: 100 }]),
+      envelope("Finnhub", "live-market", [{ c: 100 }]),
       envelope("Financial Modeling Prep", "price-targets", [
         { targetConsensus: 120, targetMedian: 121 },
       ]),
@@ -274,7 +272,7 @@ describe("deriveMarketAnalysis", () => {
 
   it("ignores nonpositive and nonnumeric market values", () => {
     const result = deriveMarketAnalysis([
-      envelope("Tradier", "live-market", [{ last: 0 }]),
+      envelope("Alpaca", "live-market", [{ latestTrade: { p: 0 } }]),
       envelope("Finnhub", "live-market", [{ c: "not-a-price" }]),
       envelope("Financial Modeling Prep", "price-targets", [
         { targetConsensus: -10 },
