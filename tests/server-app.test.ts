@@ -19,6 +19,9 @@ describe("createAppRequestHandler",()=>{
     expect(html).toContain('id="decision-expected-range"');
     expect(html).toContain('id="save-journal"');
     expect(html).toContain('id="journal-list"');
+    expect(html).toContain('id="live-monitor-toggle"');
+    expect(html).toContain('id="live-monitor-panel"');
+    expect(html).toContain('id="live-prompts"');
     expect(html).toContain('id="social-panel"');
     expect(html).toContain('id="social-events"');
     expect(html).toContain('id="news-panel"');
@@ -50,6 +53,10 @@ describe("createAppRequestHandler",()=>{
     expect(script).toContain("renderNews");
     expect(script).toContain("saveJournalEntry");
     expect(script).toContain("optionguard-journal-v1");
+    expect(script).toContain("/api/monitor");
+    expect(script).toContain("startLiveMonitor");
+    expect(script).toContain("stopLiveMonitor");
+    expect(script).toContain("profile");
     expect(script).not.toContain("renderAiDecision");
   });
 
