@@ -137,7 +137,6 @@ export function createAnalyzeHandler(
         technicals:result.technicals,
         social:result.social,
         tradePlan:result.tradePlan,
-        aiDecision:result.aiDecision,
       },200);
     }catch(error){
       return jsonResponse({
