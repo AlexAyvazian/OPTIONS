@@ -37,6 +37,43 @@ describe("OptionGuard Cloudflare evidence gateway",()=>{
     expect(await authorized.json()).toEqual({error:"Tradier is not configured"});
   });
 
+  it("allows the configured static-site origin without exposing the shared secret",async()=>{
+    const env={
+      OPTIONGUARD_GATEWAY_SECRET:"shared-secret",
+      OPTIONGUARD_ALLOWED_ORIGIN:"https://optionguard-7l0c.onrender.com",
+    };
+    const response=await worker.fetch(
+      new Request("https://worker.test/api/analyze?symbol=SPY",{
+        headers:{Origin:"https://optionguard-7l0c.onrender.com"},
+      }),
+      env,
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("access-control-allow-origin")).toBe(
+      "https://optionguard-7l0c.onrender.com",
+    );
+
+    const preflight=await worker.fetch(
+      new Request("https://worker.test/api/analyze",{
+        method:"OPTIONS",
+        headers:{Origin:"https://optionguard-7l0c.onrender.com"},
+      }),
+      env,
+    );
+    expect(preflight.status).toBe(204);
+    expect(preflight.headers.get("access-control-allow-origin")).toBe(
+      "https://optionguard-7l0c.onrender.com",
+    );
+
+    const blocked=await worker.fetch(
+      new Request("https://worker.test/api/analyze?symbol=SPY",{
+        headers:{Origin:"https://evil.example"},
+      }),
+      env,
+    );
+    expect(blocked.status).toBe(401);
+  });
+
   it("runs the analysis endpoint inside Cloudflare when authorized",async()=>{
     const env={OPTIONGUARD_GATEWAY_SECRET:"shared-secret"};
     const response=await worker.fetch(
