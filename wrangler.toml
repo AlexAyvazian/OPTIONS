@@ -3,4 +3,4 @@ main = "dist/cloudflare/worker.js"
 compatibility_date = "2026-12-07"
 
 [vars]
-PUBLIC_FEEDS_ENABLED = "true"
+PUBLIC_FEEDS_ENABLED = "true"\nOPTIONGUARD_ALLOWED_ORIGIN = "https://optionguard-7l0c.onrender.com"
