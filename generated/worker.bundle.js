@@ -57,9 +57,9 @@ function createBargoCongressClient(options = {}) {
   const baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, "");
   return {
     async getTrades(symbol, requestedLimit = 100) {
-      const ticker2 = required("Symbol", symbol).toUpperCase();
+      const ticker3 = required("Symbol", symbol).toUpperCase();
       const limit = Math.max(1, Math.min(100, Math.trunc(requestedLimit)));
-      const url = new URL(baseUrl + "/trades/" + encodeURIComponent(ticker2));
+      const url = new URL(baseUrl + "/trades/" + encodeURIComponent(ticker3));
       url.searchParams.set("limit", String(limit));
       const raw = await requestJson({
         source: SOURCE,
@@ -72,7 +72,7 @@ function createBargoCongressClient(options = {}) {
         member: stringOrNull(row?.member),
         chamber: chamber(row?.chamber),
         state: stringOrNull(row?.state),
-        ticker: typeof row?.ticker === "string" && row.ticker.trim() ? row.ticker.trim().toUpperCase() : ticker2,
+        ticker: typeof row?.ticker === "string" && row.ticker.trim() ? row.ticker.trim().toUpperCase() : ticker3,
         asset: stringOrNull(row?.asset),
         type: stringOrNull(row?.type),
         amountRange: stringOrNull(row?.amount_range),
@@ -506,86 +506,90 @@ function createTheNewsApiClient(options) {
   };
 }
 
-// src/providers/tradier.ts
-var SOURCE8 = "Tradier";
-var DEFAULT_BASE_URL6 = "https://api.tradier.com/v1";
-function asArray(value2) {
-  if (value2 == null) return [];
-  if (Array.isArray(value2)) return value2;
-  return [value2];
+// src/providers/market-data.ts
+var SOURCE8 = "MarketData.app";
+var DEFAULT_BASE_URL6 = "https://api.marketdata.app/v1";
+function required7(name, value2) {
+  const clean = value2.trim();
+  if (!clean) throw new Error(name + " is required");
+  return clean;
 }
-function requireNonEmpty(name, value2) {
-  const normalized = value2.trim();
-  if (!normalized) throw new Error(`${name} is required`);
-  return normalized;
+function ticker2(value2) {
+  return required7("Symbol", value2).toUpperCase();
 }
-function createTradierClient(options) {
-  const accessToken = requireNonEmpty("Tradier access token", options.accessToken);
+function success(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("MarketData.app returned an invalid payload");
+  const object = raw;
+  if (object.s === "error") throw new Error(typeof object.errmsg === "string" ? object.errmsg : "MarketData.app request failed");
+  return object;
+}
+function at(raw, key, index) {
+  const value2 = raw[key];
+  return Array.isArray(value2) ? value2[index] : void 0;
+}
+function chainRows(raw) {
+  const symbols = Array.isArray(raw.optionSymbol) ? raw.optionSymbol : [];
+  return symbols.map((symbol, index) => ({
+    symbol,
+    option_type: at(raw, "side", index),
+    strike: at(raw, "strike", index),
+    expiration: typeof at(raw, "expiration", index) === "number" ? new Date(Number(at(raw, "expiration", index)) * 1e3).toISOString().slice(0, 10) : at(raw, "expiration", index),
+    bid: at(raw, "bid", index),
+    ask: at(raw, "ask", index),
+    last: at(raw, "last", index),
+    volume: at(raw, "volume", index),
+    open_interest: at(raw, "openInterest", index),
+    iv: at(raw, "iv", index),
+    delta: at(raw, "delta", index),
+    gamma: at(raw, "gamma", index),
+    theta: at(raw, "theta", index),
+    vega: at(raw, "vega", index),
+    updated: at(raw, "updated", index)
+  }));
+}
+function createMarketDataClient(options) {
+  const token = required7("MarketData token", options.token);
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? (() => /* @__PURE__ */ new Date());
   const baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL6).replace(/\/$/, "");
-  const headers = {
-    Accept: "application/json",
-    Authorization: `Bearer ${accessToken}`
-  };
-  const envelope = (category, data, raw) => ({
-    source: SOURCE8,
-    category,
-    retrievedAt: now().toISOString(),
-    data,
-    raw
-  });
+  const headers = { Accept: "application/json", Authorization: "Bearer " + token };
   return {
-    async getQuotes(symbols, includeGreeks = true) {
-      const cleanSymbols = symbols.map((symbol) => symbol.trim()).filter(Boolean);
-      if (cleanSymbols.length === 0) {
-        throw new Error("At least one symbol is required");
-      }
-      const url = new URL(`${baseUrl}/markets/quotes`);
-      url.searchParams.set("symbols", cleanSymbols.join(","));
-      url.searchParams.set("greeks", String(includeGreeks));
-      const raw = await requestJson({
-        source: SOURCE8,
-        url,
-        fetchImpl,
-        init: { method: "GET", headers }
-      });
-      return envelope("live-market", asArray(raw?.quotes?.quote), raw);
-    },
     async getOptionExpirations(symbol) {
-      const url = new URL(`${baseUrl}/markets/options/expirations`);
-      url.searchParams.set("symbol", requireNonEmpty("Symbol", symbol));
-      url.searchParams.set("includeAllRoots", "false");
-      url.searchParams.set("strikes", "false");
-      url.searchParams.set("contractSize", "true");
-      url.searchParams.set("expirationType", "true");
-      const raw = await requestJson({
+      const normalized = ticker2(symbol);
+      const url = new URL(baseUrl + "/options/expirations/" + encodeURIComponent(normalized) + "/");
+      const raw = success(await requestJson({
         source: SOURCE8,
         url,
         fetchImpl,
         init: { method: "GET", headers }
-      });
-      return envelope(
-        "options-expirations",
-        asArray(raw?.expirations?.expiration),
+      }));
+      const expirations = Array.isArray(raw.expirations) ? raw.expirations.filter((value2) => typeof value2 === "string").map((date) => ({ date })) : [];
+      return {
+        source: SOURCE8,
+        category: "options-expirations",
+        retrievedAt: now().toISOString(),
+        data: expirations,
         raw
-      );
+      };
     },
-    async getOptionChain(symbol, expiration, includeGreeks = true) {
-      const url = new URL(`${baseUrl}/markets/options/chains`);
-      url.searchParams.set("symbol", requireNonEmpty("Symbol", symbol));
-      url.searchParams.set(
-        "expiration",
-        requireNonEmpty("Expiration", expiration)
-      );
-      url.searchParams.set("greeks", String(includeGreeks));
-      const raw = await requestJson({
+    async getOptionChain(symbol, expiration) {
+      const normalized = ticker2(symbol);
+      const url = new URL(baseUrl + "/options/chain/" + encodeURIComponent(normalized) + "/");
+      url.searchParams.set("expiration", required7("Expiration", expiration));
+      url.searchParams.set("mode", "historical");
+      const raw = success(await requestJson({
         source: SOURCE8,
         url,
         fetchImpl,
         init: { method: "GET", headers }
-      });
-      return envelope("options-chain", asArray(raw?.options?.option), raw);
+      }));
+      return {
+        source: SOURCE8,
+        category: "options-chain",
+        retrievedAt: now().toISOString(),
+        data: chainRows(raw),
+        raw
+      };
     }
   };
 }
@@ -683,7 +687,7 @@ function createTruthSocialClient(options = {}) {
 // src/providers/twelve-data.ts
 var SOURCE10 = "Twelve Data";
 var DEFAULT_BASE_URL8 = "https://api.twelvedata.com";
-function required7(name, value2) {
+function required8(name, value2) {
   const clean = value2.trim();
   if (!clean) throw new Error(name + " is required");
   return clean;
@@ -700,13 +704,13 @@ function utcTimestamp(value2) {
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
 }
 function createTwelveDataClient(options) {
-  const apiKey = required7("Twelve Data API key", options.apiKey);
+  const apiKey = required8("Twelve Data API key", options.apiKey);
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? (() => /* @__PURE__ */ new Date());
   const baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL8).replace(/\/$/, "");
   return {
     async getTimeSeries(symbol, requestOptions = {}) {
-      const normalizedSymbol = required7("Symbol", symbol).toUpperCase();
+      const normalizedSymbol = required8("Symbol", symbol).toUpperCase();
       const interval = requestOptions.interval?.trim() || "5min";
       const outputsize = Math.max(
         30,
@@ -765,11 +769,11 @@ function keyedStatus(id, name, envKey, configured) {
 function createProviderRuntime(env, options = {}) {
   const clients = {};
   const status = [];
-  const tradier = value(env, "TRADIER_ACCESS_TOKEN");
-  status.push(keyedStatus("tradier", "Tradier", "TRADIER_ACCESS_TOKEN", Boolean(tradier)));
-  if (tradier) {
-    clients.tradier = createTradierClient({
-      accessToken: tradier,
+  const marketData = value(env, "MARKETDATA_TOKEN");
+  status.push(keyedStatus("marketData", "MarketData.app", "MARKETDATA_TOKEN", Boolean(marketData)));
+  if (marketData) {
+    clients.marketData = createMarketDataClient({
+      token: marketData,
       fetchImpl: options.fetchImpl,
       now: options.now
     });
@@ -2053,6 +2057,25 @@ function normalizeTradier(source, row) {
     vega: numberOrNull2(greeks?.vega)
   };
 }
+function normalizeMarketData(source, row) {
+  const occ = parseOccSymbol(row.symbol);
+  const quote = quoteMetrics(row.bid, row.ask);
+  return {
+    source,
+    symbol: typeof row.symbol === "string" ? row.symbol : null,
+    type: optionType(row.option_type) ?? occ?.type ?? null,
+    strike: positive(row.strike) ?? occ?.strike ?? null,
+    expiration: typeof row.expiration === "string" ? row.expiration : occ?.expiration ?? null,
+    ...quote,
+    volume: nonNegative(row.volume),
+    openInterest: nonNegative(row.open_interest),
+    iv: numberOrNull2(row.iv),
+    delta: numberOrNull2(row.delta),
+    gamma: numberOrNull2(row.gamma),
+    theta: numberOrNull2(row.theta),
+    vega: numberOrNull2(row.vega)
+  };
+}
 function normalizeAlpaca(source, row) {
   const quoteRow = record(row.latestQuote);
   const greeks = record(row.greeks);
@@ -2126,6 +2149,7 @@ function normalizeIntrinio(source, row) {
 }
 function normalizeContract(source, row) {
   if (source === "Tradier") return normalizeTradier(source, row);
+  if (source === "MarketData.app") return normalizeMarketData(source, row);
   if (source === "Alpaca") return normalizeAlpaca(source, row);
   if (source === "Massive") return normalizeMassive(source, row);
   if (source === "Intrinio") return normalizeIntrinio(source, row);
@@ -2448,34 +2472,27 @@ async function buildEvidenceSnapshot(request) {
   const failures = [];
   let selectedExpiration = request.expiration?.trim() || null;
   const liveProfile = request.profile === "live";
-  if (request.clients.tradier) {
-    const tradier = request.clients.tradier;
-    const quoteTask = {
-      source: "Tradier",
-      operation: "quotes",
-      run: () => tradier.getQuotes([symbol], true)
-    };
+  if (request.clients.marketData) {
+    const marketData = request.clients.marketData;
     const expirationsTask = {
-      source: "Tradier",
+      source: "MarketData.app",
       operation: "option-expirations",
-      run: () => tradier.getOptionExpirations(symbol)
+      run: () => marketData.getOptionExpirations(symbol)
     };
-    const settled = await Promise.allSettled([quoteTask.run(), expirationsTask.run()]);
-    if (settled[0].status === "fulfilled") evidence.push(settled[0].value);
-    else failures.push(failureFor(quoteTask, settled[0].reason));
-    if (settled[1].status === "fulfilled") {
-      evidence.push(settled[1].value);
+    try {
+      const expirations = await expirationsTask.run();
+      evidence.push(expirations);
       if (!selectedExpiration) {
-        selectedExpiration = autoSelectExpiration(settled[1].value, generatedAt);
+        selectedExpiration = autoSelectExpiration(expirations, generatedAt);
       }
-    } else {
-      failures.push(failureFor(expirationsTask, settled[1].reason));
+    } catch (reason) {
+      failures.push(failureFor(expirationsTask, reason));
     }
     if (selectedExpiration) {
       const chainTask = {
-        source: "Tradier",
+        source: "MarketData.app",
         operation: "option-chain",
-        run: () => tradier.getOptionChain(symbol, selectedExpiration, true)
+        run: () => marketData.getOptionChain(symbol, selectedExpiration)
       };
       try {
         evidence.push(await chainTask.run());
