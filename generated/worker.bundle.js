@@ -962,12 +962,6 @@ var SOURCE_TIMESTAMP_KEYS = {
     "sip_timestamp",
     "participant_timestamp"
   ]),
-  Tradier: /* @__PURE__ */ new Set([
-    "trade_date",
-    "bid_date",
-    "ask_date",
-    "updated_at"
-  ]),
   "MarketData.app": /* @__PURE__ */ new Set(["updated"]),
   Intrinio: /* @__PURE__ */ new Set(["timestamp"]),
   Benzinga: /* @__PURE__ */ new Set(["updated"]),
@@ -2038,26 +2032,6 @@ function quoteMetrics(bidValue, askValue) {
     spreadPct
   };
 }
-function normalizeTradier(source, row) {
-  const greeks = record(row.greeks);
-  const occ = parseOccSymbol(row.symbol);
-  const quote = quoteMetrics(row.bid, row.ask);
-  return {
-    source,
-    symbol: typeof row.symbol === "string" ? row.symbol : null,
-    type: optionType(row.option_type) ?? occ?.type ?? null,
-    strike: positive(row.strike) ?? occ?.strike ?? null,
-    expiration: typeof row.expiration_date === "string" ? row.expiration_date : occ?.expiration ?? null,
-    ...quote,
-    volume: nonNegative(row.volume),
-    openInterest: nonNegative(row.open_interest),
-    iv: numberOrNull2(greeks?.mid_iv),
-    delta: numberOrNull2(greeks?.delta),
-    gamma: numberOrNull2(greeks?.gamma),
-    theta: numberOrNull2(greeks?.theta),
-    vega: numberOrNull2(greeks?.vega)
-  };
-}
 function normalizeMarketData(source, row) {
   const occ = parseOccSymbol(row.symbol);
   const quote = quoteMetrics(row.bid, row.ask);
@@ -2149,7 +2123,6 @@ function normalizeIntrinio(source, row) {
   };
 }
 function normalizeContract(source, row) {
-  if (source === "Tradier") return normalizeTradier(source, row);
   if (source === "MarketData.app") return normalizeMarketData(source, row);
   if (source === "Alpaca") return normalizeAlpaca(source, row);
   if (source === "Massive") return normalizeMassive(source, row);
