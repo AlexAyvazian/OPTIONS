@@ -5,79 +5,104 @@ import type {
 } from "../config/provider-runtime.js";
 import { APP_CSS, APP_HTML, APP_JS } from "./assets.js";
 
-export type AppRequestHandler = (request: Request) => Promise<Response>;
+export type AppRequestHandler=(request:Request)=>Promise<Response>;
 
 function textResponse(
-  body: string,
-  contentType: string,
-  status = 200,
-): Response {
-  return new Response(body, {
+  body:string,
+  contentType:string,
+  status=200,
+):Response{
+  return new Response(body,{
     status,
-    headers: {
-      "content-type": contentType,
-      "cache-control": "no-store",
+    headers:{"content-type":contentType,"cache-control":"no-store"},
+  });
+}
+
+function jsonResponse(body:unknown,status:number):Response{
+  return new Response(JSON.stringify(body),{
+    status,
+    headers:{
+      "content-type":"application/json; charset=utf-8",
+      "cache-control":"no-store",
     },
   });
 }
 
-function jsonResponse(body: unknown, status: number): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-    },
-  });
+function value(env:Environment,key:string):string|undefined{
+  const candidate=env[key]?.trim();
+  return candidate?candidate:undefined;
 }
 
 export function createAppRequestHandler(
-  env: Environment,
-  options: ProviderRuntimeOptions = {},
-): AppRequestHandler {
-  const analyzeHandler = createAnalyzeHandler(env, options);
+  env:Environment,
+  options:ProviderRuntimeOptions={},
+):AppRequestHandler{
+  const analyzeHandler=createAnalyzeHandler(env,options);
+  const gatewayUrl=value(env,"OPTIONGUARD_GATEWAY_URL");
+  const gatewaySecret=value(env,"OPTIONGUARD_GATEWAY_SECRET");
+  const fetchImpl=options.fetchImpl??fetch;
 
-  return async (request) => {
-    const url = new URL(request.url);
-
-    if (url.pathname === "/api/analyze") {
-      return analyzeHandler(request);
+  async function proxyGateway(request:Request):Promise<Response>{
+    if(!gatewayUrl){
+      if(new URL(request.url).pathname==="/api/analyze") return analyzeHandler(request);
+      const { createMonitorHandler }=await import("../api/monitor.js");
+      return createMonitorHandler(env,options)(request);
+    }
+    if(!gatewaySecret){
+      return jsonResponse({error:"OPTIONGUARD_GATEWAY_SECRET is required when OPTIONGUARD_GATEWAY_URL is configured"},500);
     }
 
-    if (
-      request.method.toUpperCase() === "GET" &&
-      (url.pathname === "/" || url.pathname === "/index.html")
-    ) {
-      return textResponse(APP_HTML, "text/html; charset=utf-8");
+    let target:URL;
+    try{
+      const incoming=new URL(request.url);
+      const base=new URL(gatewayUrl);
+      target=new URL(incoming.pathname+incoming.search,base);
+    }catch{
+      return jsonResponse({error:"OPTIONGUARD_GATEWAY_URL is invalid"},500);
     }
 
-    if (
-      request.method.toUpperCase() === "GET" &&
-      url.pathname === "/styles.css"
-    ) {
-      return textResponse(APP_CSS, "text/css; charset=utf-8");
+    try{
+      return await fetchImpl(target,{
+        method:request.method,
+        headers:{
+          Accept:"application/json",
+          "x-optionguard-gateway-secret":gatewaySecret,
+        },
+      });
+    }catch(error){
+      return jsonResponse({
+        error:"Cloudflare gateway request failed",
+        detail:error instanceof Error?error.message:String(error),
+      },502);
+    }
+  }
+
+  return async(request)=>{
+    const url=new URL(request.url);
+
+    if(url.pathname==="/api/analyze"||url.pathname==="/api/monitor"){
+      return proxyGateway(request);
     }
 
-    if (
-      request.method.toUpperCase() === "GET" &&
-      url.pathname === "/app.js"
-    ) {
-      return textResponse(
-        APP_JS,
-        "text/javascript; charset=utf-8",
-      );
+    if(
+      request.method.toUpperCase()==="GET"&&
+      (url.pathname==="/"||url.pathname==="/index.html")
+    ){
+      return textResponse(APP_HTML,"text/html; charset=utf-8");
     }
 
-    if (
-      request.method.toUpperCase() === "GET" &&
-      url.pathname === "/health"
-    ) {
-      return jsonResponse(
-        { status: "ok", service: "optionguard" },
-        200,
-      );
+    if(request.method.toUpperCase()==="GET"&&url.pathname==="/styles.css"){
+      return textResponse(APP_CSS,"text/css; charset=utf-8");
     }
 
-    return jsonResponse({ error: "not found" }, 404);
+    if(request.method.toUpperCase()==="GET"&&url.pathname==="/app.js"){
+      return textResponse(APP_JS,"text/javascript; charset=utf-8");
+    }
+
+    if(request.method.toUpperCase()==="GET"&&url.pathname==="/health"){
+      return jsonResponse({status:"ok",service:"optionguard"},200);
+    }
+
+    return jsonResponse({error:"not found"},404);
   };
 }

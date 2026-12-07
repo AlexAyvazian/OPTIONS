@@ -11,6 +11,7 @@ export interface SecClientOptions {
 }
 
 export interface SecClient {
+  resolveCik(symbol: string): Promise<string | null>;
   getSubmissions(
     cik: string | number,
   ): Promise<ProviderEnvelope<Record<string, unknown>>>;
@@ -35,6 +36,7 @@ export function createSecClient(options: SecClientOptions): SecClient {
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? (() => new Date());
+  let tickerMap: Record<string, { cik_str?: number; ticker?: string; title?: string }> | null = null;
   const headers = {
     Accept: "application/json",
     "Accept-Encoding": "gzip, deflate",
@@ -62,6 +64,29 @@ export function createSecClient(options: SecClientOptions): SecClient {
   };
 
   return {
+    async resolveCik(symbol) {
+      const normalized = symbol.trim().toUpperCase();
+      if (!normalized) return null;
+
+      if (!tickerMap) {
+        tickerMap = await requestJson<Record<string, { cik_str?: number; ticker?: string; title?: string }>>({
+          source: SOURCE,
+          url: "https://www.sec.gov/files/company_tickers.json",
+          fetchImpl,
+          init: { method: "GET", headers },
+        });
+      }
+
+      for (const row of Object.values(tickerMap)) {
+        if (typeof row?.ticker !== "string") continue;
+        if (row.ticker.trim().toUpperCase() !== normalized) continue;
+        const cik = Number(row.cik_str);
+        return Number.isFinite(cik) && cik > 0 ? String(Math.trunc(cik)) : null;
+      }
+
+      return null;
+    },
+
     getSubmissions(cik) {
       return fetchEdgar(
         "filings",

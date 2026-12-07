@@ -1,8 +1,3 @@
-import { buildAiDecisionContext } from "../ai/decision-context.js";
-import {
-  createOpenAiDecisionClient,
-  type AiDecision,
-} from "../ai/openai-decision.js";
 import {
   createProviderRuntime,
   type Environment,
@@ -18,6 +13,10 @@ import {
   type DerivedMarketAnalysis,
 } from "../intelligence/derived-market-analysis.js";
 import {
+  analyzeNewsEvidence,
+  type NewsAnalysis,
+} from "../intelligence/news-analysis.js";
+import {
   deriveOptionsAnalysis,
   type DerivedOptionsAnalysis,
 } from "../intelligence/derived-options-analysis.js";
@@ -29,149 +28,109 @@ import {
   buildEvidenceSnapshot,
   type EvidenceSnapshot,
 } from "../intelligence/evidence-snapshot.js";
+import {
+  deriveSocialCatalysts,
+  type SocialCatalystAnalysis,
+} from "../intelligence/social-catalysts.js";
+import {
+  deriveTechnicalAnalysis,
+  type TechnicalAnalysis,
+} from "../intelligence/technical-analysis.js";
+import {
+  buildTradePlan,
+  type TradePlan,
+} from "../intelligence/trade-plan.js";
 
 export interface TradingWorkspaceRequest {
-  symbol: string;
-  expiration?: string;
-  macroSeries?: string[];
-  cik?: string | number;
+  symbol:string;
+  expiration?:string;
+  macroSeries?:string[];
+  cik?:string|number;
+  socialHandles?:string[];
+  accountSize?:number;
+  riskPct?:number;
+  profile?:"full"|"live";
 }
 
-export type AiDecisionState =
-  | {
-      status: "unconfigured";
-      model: null;
-      responseId: null;
-      decision: null;
-      error: null;
-    }
-  | {
-      status: "completed";
-      model: string;
-      responseId: string | null;
-      decision: AiDecision;
-      error: null;
-    }
-  | {
-      status: "failed";
-      model: string;
-      responseId: null;
-      decision: null;
-      error: string;
-    };
-
 export interface TradingWorkspaceResult {
-  snapshot: EvidenceSnapshot;
-  analysis: EvidenceAnalysis;
-  derived: DerivedMarketAnalysis;
-  options: DerivedOptionsAnalysis;
-  ownership: OwnershipActivityAnalysis;
-  aiDecision: AiDecisionState;
+  snapshot:EvidenceSnapshot;
+  analysis:EvidenceAnalysis;
+  derived:DerivedMarketAnalysis;
+  options:DerivedOptionsAnalysis;
+  ownership:OwnershipActivityAnalysis;
+  technicals:TechnicalAnalysis;
+  social:SocialCatalystAnalysis;
+  news:NewsAnalysis;
+  tradePlan:TradePlan;
 }
 
 export interface TradingWorkspace {
-  providerStatus: ProviderStatus[];
-  analyze(
-    request: TradingWorkspaceRequest,
-  ): Promise<TradingWorkspaceResult>;
+  providerStatus:ProviderStatus[];
+  analyze(request:TradingWorkspaceRequest):Promise<TradingWorkspaceResult>;
 }
 
 export function createTradingWorkspace(
-  env: Environment,
-  options: ProviderRuntimeOptions = {},
-): TradingWorkspace {
-  const clock = options.now ?? (() => new Date());
-  const runtime = createProviderRuntime(env, {
-    ...options,
-    now: clock,
-  });
-  const openAiApiKey = env.OPENAI_API_KEY?.trim();
-  const openAiModel = env.OPENAI_MODEL?.trim() || "gpt-6.2-sol";
-  const openAiClient = openAiApiKey
-    ? createOpenAiDecisionClient({
-        apiKey: openAiApiKey,
-        model: openAiModel,
-        fetchImpl: options.fetchImpl,
-      })
-    : null;
+  env:Environment,
+  options:ProviderRuntimeOptions={},
+):TradingWorkspace{
+  const clock=options.now??(()=>new Date());
+  const runtime=createProviderRuntime(env,{...options,now:clock});
 
   return {
-    providerStatus: runtime.status,
+    providerStatus:runtime.status,
 
-    async analyze(request) {
-      const snapshot = await buildEvidenceSnapshot({
-        symbol: request.symbol,
-        expiration: request.expiration,
-        macroSeries: request.macroSeries,
-        cik: request.cik,
-        clients: runtime.clients,
-        now: clock,
+    async analyze(request){
+      const snapshot=await buildEvidenceSnapshot({
+        symbol:request.symbol,
+        expiration:request.expiration,
+        macroSeries:request.macroSeries,
+        cik:request.cik,
+        socialHandles:request.socialHandles,
+        profile:request.profile,
+        clients:runtime.clients,
+        now:clock,
       });
 
-      const analysisNow = clock();
-      const analysis = analyzeEvidence(snapshot.evidence, analysisNow);
-      const derived = deriveMarketAnalysis(analysis.decisionEvidence, {
-        now: analysisNow,
-      });
-      const options = deriveOptionsAnalysis(
+      const analysisNow=clock();
+      const analysis=analyzeEvidence(snapshot.evidence,analysisNow);
+      const derived=deriveMarketAnalysis(analysis.decisionEvidence,{now:analysisNow});
+      const optionsAnalysis=deriveOptionsAnalysis(
         analysis.decisionEvidence,
         derived.livePrice.referencePrice,
       );
-      const ownership = deriveOwnershipActivity(
+      const ownership=deriveOwnershipActivity(analysis.decisionEvidence);
+      const technicals=deriveTechnicalAnalysis(analysis.decisionEvidence);
+      const social=deriveSocialCatalysts(
         analysis.decisionEvidence,
+        snapshot.symbol,
+        analysisNow,
       );
+      const news=analyzeNewsEvidence(analysis.decisionEvidence);
+      const primaryOptions=
+        optionsAnalysis.sources.find((source)=>source.source==="Tradier")??null;
 
-      let aiDecision: AiDecisionState = {
-        status: "unconfigured",
-        model: null,
-        responseId: null,
-        decision: null,
-        error: null,
-      };
-
-      if (openAiClient) {
-        try {
-          const context = buildAiDecisionContext({
-            symbol: snapshot.symbol,
-            generatedAt: snapshot.generatedAt,
-            evidence: analysis.decisionEvidence,
-            analysis,
-            derived,
-            options,
-            ownership,
-            failures: snapshot.failures,
-          });
-          const result = await openAiClient.analyze(context);
-          aiDecision = {
-            status: "completed",
-            model: result.model,
-            responseId: result.responseId,
-            decision: result.decision,
-            error: null,
-          };
-        } catch (error) {
-          const rawMessage =
-            error instanceof Error ? error.message : String(error);
-          const safeMessage = openAiApiKey
-            ? rawMessage.split(openAiApiKey).join("[redacted]")
-            : rawMessage;
-          aiDecision = {
-            status: "failed",
-            model: openAiModel,
-            responseId: null,
-            decision: null,
-            error: safeMessage,
-          };
-        }
-      }
+      const tradePlan=buildTradePlan({
+        symbol:snapshot.symbol,
+        referencePrice:derived.livePrice.referencePrice,
+        synthesis:analysis.synthesis,
+        technicals,
+        optionSource:primaryOptions,
+        social,
+        accountSize:request.accountSize,
+        riskPct:request.riskPct,
+        asOf:analysisNow,
+      });
 
       return {
         snapshot,
         analysis,
         derived,
-        options,
+        options:optionsAnalysis,
         ownership,
-        aiDecision,
+        technicals,
+        social,
+        news,
+        tradePlan,
       };
     },
   };

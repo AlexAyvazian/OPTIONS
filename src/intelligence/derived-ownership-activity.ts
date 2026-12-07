@@ -1,238 +1,167 @@
 import type { ProviderEnvelope } from "../providers/types.js";
 
-export interface InsiderStatisticsSummary {
-  year: number | null;
-  quarter: number | null;
-  acquiredTransactions: number | null;
-  disposedTransactions: number | null;
-  totalAcquired: number | null;
-  totalDisposed: number | null;
-  totalPurchases: number | null;
-  totalSales: number | null;
-}
-
 export interface InsiderActivitySummary {
-  source: string | null;
-  recordCount: number;
-  purchaseCount: number;
-  saleCount: number;
-  purchasedShares: number;
-  soldShares: number;
-  purchaseValue: number;
-  saleValue: number;
-  latestTransactionDate: string | null;
-  latestFilingDate: string | null;
-  statistics: InsiderStatisticsSummary | null;
+  source:string|null;
+  form4Count:number;
+  latestFilingDate:string|null;
+  direction:null;
+  method:string;
 }
 
 export interface ChamberActivitySummary {
-  recordCount: number;
-  purchaseCount: number;
-  saleCount: number;
-  latestTransactionDate: string | null;
-  latestDisclosureDate: string | null;
+  recordCount:number;
+  purchaseCount:number;
+  saleCount:number;
+  latestTransactionDate:string|null;
+  latestDisclosureDate:string|null;
 }
 
 export interface GovernmentActivitySummary {
-  source: string | null;
-  senate: ChamberActivitySummary;
-  house: ChamberActivitySummary;
-  combined: {
-    recordCount: number;
-    purchaseCount: number;
-    saleCount: number;
-    latestDisclosureDate: string | null;
+  source:string|null;
+  attributionRequired:boolean;
+  senate:ChamberActivitySummary;
+  house:ChamberActivitySummary;
+  combined:{
+    recordCount:number;
+    purchaseCount:number;
+    saleCount:number;
+    latestDisclosureDate:string|null;
   };
 }
 
 export interface OwnershipActivityAnalysis {
-  insider: InsiderActivitySummary;
-  government: GovernmentActivitySummary;
+  insider:InsiderActivitySummary;
+  government:GovernmentActivitySummary;
 }
 
-function rows(item: ProviderEnvelope<unknown>): Record<string, unknown>[] {
-  if (!Array.isArray(item.data)) return [];
-  return item.data.filter(
-    (value): value is Record<string, unknown> =>
-      Boolean(value) && typeof value === "object" && !Array.isArray(value),
-  );
+function record(value:unknown):Record<string,unknown>|null{
+  return value&&typeof value==="object"&&!Array.isArray(value)
+    ?value as Record<string,unknown>
+    :null;
 }
 
-function numberOrNull(value: unknown): number | null {
-  const numeric =
-    typeof value === "number"
-      ? value
-      : typeof value === "string" && value.trim()
-        ? Number(value)
-        : NaN;
-  return Number.isFinite(numeric) ? numeric : null;
+function dateString(value:unknown):string|null{
+  if(typeof value!=="string") return null;
+  const clean=value.trim();
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
+  return Number.isFinite(Date.parse(clean+"T00:00:00Z"))?clean:null;
 }
 
-function nonNegative(value: unknown): number {
-  const numeric = numberOrNull(value);
-  return numeric != null && numeric >= 0 ? numeric : 0;
+function latestDate(values:Array<string|null>):string|null{
+  const dates=values.filter((value):value is string=>value!=null);
+  return dates.length?[...dates].sort().at(-1)??null:null;
 }
 
-function dateString(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const clean = value.trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(clean)) return null;
-  return Number.isFinite(Date.parse(clean + "T00:00:00Z")) ? clean : null;
-}
-
-function latestDate(values: Array<string | null>): string | null {
-  const dates = values.filter((value): value is string => value != null);
-  return dates.length ? dates.sort().at(-1) ?? null : null;
-}
-
-function transactionKind(value: unknown): "purchase" | "sale" | null {
-  if (typeof value !== "string") return null;
-  const clean = value.trim().toLowerCase();
-  if (clean === "p-purchase" || clean === "purchase") return "purchase";
-  if (
-    clean === "s-sale" ||
-    clean === "sale" ||
-    clean.startsWith("sale ")
-  ) {
-    return "sale";
-  }
-  return null;
-}
-
-function emptyChamber(): ChamberActivitySummary {
+function emptyChamber():ChamberActivitySummary{
   return {
-    recordCount: 0,
-    purchaseCount: 0,
-    saleCount: 0,
-    latestTransactionDate: null,
-    latestDisclosureDate: null,
+    recordCount:0,purchaseCount:0,saleCount:0,
+    latestTransactionDate:null,latestDisclosureDate:null,
   };
 }
 
-function summarizeGovernment(
-  items: ProviderEnvelope<unknown>[],
-  category: "senate-trades" | "house-trades",
-): ChamberActivitySummary {
-  const relevant = items.filter(
-    (item) =>
-      item.source === "Financial Modeling Prep" &&
-      item.category === category,
+function transactionKind(value:unknown):"purchase"|"sale"|null{
+  if(typeof value!=="string") return null;
+  const clean=value.trim().toLowerCase();
+  if(clean==="purchase"||clean==="buy"||clean==="bought") return "purchase";
+  if(clean==="sale"||clean==="sell"||clean==="sold"||clean.startsWith("sale")) return "sale";
+  return null;
+}
+
+function secForm4Summary(evidence:ProviderEnvelope<unknown>[]):InsiderActivitySummary{
+  const filing=evidence.find(
+    (item)=>item.source==="SEC EDGAR"&&item.category==="filings",
   );
-  const activityRows = relevant.flatMap(rows);
 
-  let purchaseCount = 0;
-  let saleCount = 0;
+  if(!filing){
+    return {
+      source:null,form4Count:0,latestFilingDate:null,direction:null,
+      method:"Recent SEC Form 4 / Form 4-A filing count; transaction direction is not inferred from filing metadata.",
+    };
+  }
 
-  for (const row of activityRows) {
-    const kind = transactionKind(row.type);
-    if (kind === "purchase") purchaseCount += 1;
-    if (kind === "sale") saleCount += 1;
+  const root=record(filing.data);
+  const filings=record(root?.filings);
+  const recent=record(filings?.recent);
+  const forms=Array.isArray(recent?.form)?recent.form:[];
+  const dates=Array.isArray(recent?.filingDate)?recent.filingDate:[];
+
+  let form4Count=0;
+  const form4Dates:string[]=[];
+
+  for(let index=0;index<forms.length;index+=1){
+    const form=typeof forms[index]==="string"?forms[index].trim().toUpperCase():"";
+    if(form!=="4"&&form!=="4/A") continue;
+    form4Count+=1;
+    const date=dateString(dates[index]);
+    if(date) form4Dates.push(date);
   }
 
   return {
-    recordCount: activityRows.length,
+    source:"SEC EDGAR",
+    form4Count,
+    latestFilingDate:latestDate(form4Dates),
+    direction:null,
+    method:"Recent SEC Form 4 / Form 4-A filing count; transaction direction is not inferred from filing metadata.",
+  };
+}
+
+function congressRows(evidence:ProviderEnvelope<unknown>[]):Record<string,unknown>[]{
+  const rows:Record<string,unknown>[]=[];
+  for(const item of evidence){
+    if(item.source!=="Bargo Congress"||item.category!=="congress-trades"||!Array.isArray(item.data)) continue;
+    for(const raw of item.data){
+      const row=record(raw);
+      if(row) rows.push(row);
+    }
+  }
+  return rows;
+}
+
+function summarizeChamber(
+  rows:Record<string,unknown>[],
+  chamber:"house"|"senate",
+):ChamberActivitySummary{
+  const selected=rows.filter(
+    (row)=>typeof row.chamber==="string"&&row.chamber.trim().toLowerCase()===chamber,
+  );
+
+  let purchaseCount=0;
+  let saleCount=0;
+  for(const row of selected){
+    const kind=transactionKind(row.type);
+    if(kind==="purchase")purchaseCount+=1;
+    if(kind==="sale")saleCount+=1;
+  }
+
+  return {
+    recordCount:selected.length,
     purchaseCount,
     saleCount,
-    latestTransactionDate: latestDate(
-      activityRows.map((row) => dateString(row.transactionDate)),
-    ),
-    latestDisclosureDate: latestDate(
-      activityRows.map((row) => dateString(row.disclosureDate)),
-    ),
+    latestTransactionDate:latestDate(selected.map((row)=>dateString(row.transactionDate))),
+    latestDisclosureDate:latestDate(selected.map((row)=>dateString(row.disclosureDate))),
   };
 }
 
 export function deriveOwnershipActivity(
-  evidence: ProviderEnvelope<unknown>[],
-): OwnershipActivityAnalysis {
-  const insiderItems = evidence.filter(
-    (item) =>
-      item.source === "Financial Modeling Prep" &&
-      item.category === "insider-trades",
-  );
-  const insiderRows = insiderItems.flatMap(rows);
-
-  let purchaseCount = 0;
-  let saleCount = 0;
-  let purchasedShares = 0;
-  let soldShares = 0;
-  let purchaseValue = 0;
-  let saleValue = 0;
-
-  for (const row of insiderRows) {
-    const kind = transactionKind(row.transactionType);
-    const shares = nonNegative(row.securitiesTransacted);
-    const price = nonNegative(row.price);
-
-    if (kind === "purchase") {
-      purchaseCount += 1;
-      purchasedShares += shares;
-      purchaseValue += shares * price;
-    } else if (kind === "sale") {
-      saleCount += 1;
-      soldShares += shares;
-      saleValue += shares * price;
-    }
-  }
-
-  const statisticsItem = evidence.find(
-    (item) =>
-      item.source === "Financial Modeling Prep" &&
-      item.category === "insider-statistics",
-  );
-  const statisticsRow = statisticsItem ? rows(statisticsItem)[0] : undefined;
-  const statistics: InsiderStatisticsSummary | null = statisticsRow
-    ? {
-        year: numberOrNull(statisticsRow.year),
-        quarter: numberOrNull(statisticsRow.quarter),
-        acquiredTransactions: numberOrNull(
-          statisticsRow.acquiredTransactions,
-        ),
-        disposedTransactions: numberOrNull(
-          statisticsRow.disposedTransactions,
-        ),
-        totalAcquired: numberOrNull(statisticsRow.totalAcquired),
-        totalDisposed: numberOrNull(statisticsRow.totalDisposed),
-        totalPurchases: numberOrNull(statisticsRow.totalPurchases),
-        totalSales: numberOrNull(statisticsRow.totalSales),
-      }
-    : null;
-
-  const senate = summarizeGovernment(evidence, "senate-trades");
-  const house = summarizeGovernment(evidence, "house-trades");
+  evidence:ProviderEnvelope<unknown>[],
+):OwnershipActivityAnalysis{
+  const insider=secForm4Summary(evidence);
+  const rows=congressRows(evidence);
+  const senate=summarizeChamber(rows,"senate");
+  const house=summarizeChamber(rows,"house");
 
   return {
-    insider: {
-      source: insiderItems.length || statisticsItem
-        ? "Financial Modeling Prep"
-        : null,
-      recordCount: insiderRows.length,
-      purchaseCount,
-      saleCount,
-      purchasedShares,
-      soldShares,
-      purchaseValue,
-      saleValue,
-      latestTransactionDate: latestDate(
-        insiderRows.map((row) => dateString(row.transactionDate)),
-      ),
-      latestFilingDate: latestDate(
-        insiderRows.map((row) => dateString(row.filingDate)),
-      ),
-      statistics,
-    },
-    government: {
-      source:
-        senate.recordCount > 0 || house.recordCount > 0
-          ? "Financial Modeling Prep"
-          : null,
+    insider,
+    government:{
+      source:rows.length?"Bargo Congress":null,
+      attributionRequired:rows.length>0,
       senate,
       house,
-      combined: {
-        recordCount: senate.recordCount + house.recordCount,
-        purchaseCount: senate.purchaseCount + house.purchaseCount,
-        saleCount: senate.saleCount + house.saleCount,
-        latestDisclosureDate: latestDate([
+      combined:{
+        recordCount:senate.recordCount+house.recordCount,
+        purchaseCount:senate.purchaseCount+house.purchaseCount,
+        saleCount:senate.saleCount+house.saleCount,
+        latestDisclosureDate:latestDate([
           senate.latestDisclosureDate,
           house.latestDisclosureDate,
         ]),

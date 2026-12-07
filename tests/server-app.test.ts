@@ -1,120 +1,88 @@
 import { describe, expect, it } from "vitest";
 import { createAppRequestHandler } from "../src/server/app.js";
 
-const fixedNow = () => new Date("2026-11-30T10:00:00.000Z");
+const fixedNow=()=>new Date("2026-12-07T14:30:00.000Z");
 
-describe("createAppRequestHandler", () => {
-  it("serves the OptionGuard application shell", async () => {
-    const handler = createAppRequestHandler({}, { now: fixedNow });
-    const response = await handler(
-      new Request("https://optionguard.test/"),
-    );
-
+describe("createAppRequestHandler",()=>{
+  it("serves the OptionGuard command-center shell",async()=>{
+    const handler=createAppRequestHandler({}, {now:fixedNow});
+    const response=await handler(new Request("https://optionguard.test/"));
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
-
-    const html = await response.text();
-    expect(html).toContain("OptionGuard");
-    expect(html).toContain("Multi-Source Trading Intelligence");
+    const html=await response.text();
+    expect(html).toContain("Options Trading Command Center");
     expect(html).toContain('id="analysis-form"');
-    expect(html).toContain('id="analysis-results"');
-    expect(html).toContain('id="raw-evidence"');
-    expect(html).toContain('id="derived-market"');
-    expect(html).toContain('id="derived-reference-price"');
-    expect(html).toContain('id="derived-target-upside"');
-    expect(html).toContain('id="derived-rsi"');
-    expect(html).toContain('id="derived-rsi-condition"');
-    expect(html).toContain('id="derived-next-earnings"');
-    expect(html).toContain('id="derived-earnings-risk"');
-    expect(html).toContain('id="derived-guidance-date"');
+    expect(html).toContain('id="trade-decision"');
+    expect(html).toContain('id="decision-action"');
+    expect(html).toContain('id="decision-contract"');
+    expect(html).toContain('id="decision-expected-move"');
+    expect(html).toContain('id="decision-expected-range"');
+    expect(html).toContain('id="save-journal"');
+    expect(html).toContain('id="journal-list"');
+    expect(html).toContain('id="live-monitor-toggle"');
+    expect(html).toContain('id="live-monitor-panel"');
+    expect(html).toContain('id="live-prompts"');
+    expect(html).toContain('id="social-panel"');
+    expect(html).toContain('id="social-events"');
+    expect(html).toContain('id="news-panel"');
+    expect(html).toContain('id="news-events"');
+    expect(html).toContain('id="technicals-panel"');
+    expect(html).toContain('id="technical-rsi"');
     expect(html).toContain('id="options-derived"');
-    expect(html).toContain('id="options-source-count"');
-    expect(html).toContain('id="options-median-spread"');
-    expect(html).toContain('id="options-pc-volume"');
-    expect(html).toContain('id="options-pc-oi"');
-    expect(html).toContain('id="options-source-list"');
     expect(html).toContain('id="ownership-derived"');
-    expect(html).toContain('id="insider-purchases"');
-    expect(html).toContain('id="insider-sales"');
-    expect(html).toContain('id="senate-trades"');
-    expect(html).toContain('id="house-trades"');
-    expect(html).toContain('id="ownership-detail"');
-    expect(html).toContain('id="ai-decision"');
-    expect(html).toContain('id="ai-decision-status"');
-    expect(html).toContain('id="ai-decision-stance"');
-    expect(html).toContain('id="ai-decision-action"');
-    expect(html).toContain('id="ai-decision-confidence"');
-    expect(html).toContain('id="ai-decision-summary"');
-    expect(html).toContain('id="ai-decision-reasons"');
-    expect(html).toContain('id="ai-decision-risks"');
-    expect(html).toContain('id="ai-decision-conflicts"');
-    expect(html).toContain('id="ai-decision-entry"');
-    expect(html).toContain('id="ai-decision-invalidation"');
+    expect(html).toContain('id="raw-evidence"');
+    expect(html).not.toContain("OPENAI_API_KEY");
   });
 
-  it("serves browser assets with the expected content types", async () => {
-    const handler = createAppRequestHandler({}, { now: fixedNow });
-
-    const cssResponse = await handler(
-      new Request("https://optionguard.test/styles.css"),
-    );
+  it("serves browser assets with the expected content types and renderers",async()=>{
+    const handler=createAppRequestHandler({}, {now:fixedNow});
+    const cssResponse=await handler(new Request("https://optionguard.test/styles.css"));
     expect(cssResponse.status).toBe(200);
     expect(cssResponse.headers.get("content-type")).toContain("text/css");
-    expect(await cssResponse.text()).toContain(".signal-meter");
+    expect(await cssResponse.text()).toContain(".decision-card");
 
-    const jsResponse = await handler(
-      new Request("https://optionguard.test/app.js"),
-    );
+    const jsResponse=await handler(new Request("https://optionguard.test/app.js"));
     expect(jsResponse.status).toBe(200);
-    expect(jsResponse.headers.get("content-type")).toContain(
-      "text/javascript",
-    );
-    const script = await jsResponse.text();
+    expect(jsResponse.headers.get("content-type")).toContain("text/javascript");
+    const script=await jsResponse.text();
     expect(script).toContain("/api/analyze");
     expect(script).toContain("renderRawEvidence");
-    expect(script).toContain("renderDerivedMarket");
-    expect(script).toContain("renderDerivedOptions");
-    expect(script).toContain("renderOwnershipActivity");
-    expect(script).toContain("renderAiDecision");
-    expect(script).toContain("derived-rsi-condition");
+    expect(script).toContain("renderTradePlan");
+    expect(script).toContain("renderSocial");
+    expect(script).toContain("renderTechnicals");
+    expect(script).toContain("renderNews");
+    expect(script).toContain("saveJournalEntry");
+    expect(script).toContain("optionguard-journal-v1");
+    expect(script).toContain("/api/monitor");
+    expect(script).toContain("startLiveMonitor");
+    expect(script).toContain("stopLiveMonitor");
+    expect(script).toContain("profile");
+    expect(script).not.toContain("renderAiDecision");
   });
 
-  it("exposes a health endpoint", async () => {
-    const handler = createAppRequestHandler({}, { now: fixedNow });
-    const response = await handler(
-      new Request("https://optionguard.test/health"),
-    );
-
+  it("exposes a health endpoint",async()=>{
+    const handler=createAppRequestHandler({}, {now:fixedNow});
+    const response=await handler(new Request("https://optionguard.test/health"));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({
-      status: "ok",
-      service: "optionguard",
-    });
+    expect(await response.json()).toEqual({status:"ok",service:"optionguard"});
   });
 
-  it("delegates /api/analyze to the analysis API", async () => {
-    const handler = createAppRequestHandler({}, { now: fixedNow });
-    const response = await handler(
-      new Request(
-        "https://optionguard.test/api/analyze?symbol=SPY",
-      ),
-    );
-
+  it("delegates /api/analyze without making network calls when feeds are unconfigured",async()=>{
+    const handler=createAppRequestHandler({}, {now:fixedNow});
+    const response=await handler(new Request(
+      "https://optionguard.test/api/analyze?symbol=SPY&accountSize=50000&riskPct=1"
+    ));
     expect(response.status).toBe(200);
-    const body = await response.json();
-    expect(body.request).toEqual({ symbol: "SPY" });
+    const body=await response.json();
+    expect(body.request).toEqual({symbol:"SPY",accountSize:50000,riskPct:1});
     expect(body.analysis.synthesis.bias).toBe("neutral");
+    expect(body.tradePlan.action).toBe("wait");
   });
 
-  it("returns JSON 404 for unknown routes", async () => {
-    const handler = createAppRequestHandler({}, { now: fixedNow });
-    const response = await handler(
-      new Request("https://optionguard.test/not-a-route"),
-    );
-
+  it("returns JSON 404 for unknown routes",async()=>{
+    const handler=createAppRequestHandler({}, {now:fixedNow});
+    const response=await handler(new Request("https://optionguard.test/not-a-route"));
     expect(response.status).toBe(404);
-    expect(await response.json()).toEqual({
-      error: "not found",
-    });
+    expect(await response.json()).toEqual({error:"not found"});
   });
 });

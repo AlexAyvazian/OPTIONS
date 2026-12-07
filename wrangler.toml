@@ -1,0 +1,6 @@
+name = "optionguard-api"
+main = "dist/cloudflare/worker.js"
+compatibility_date = "2026-12-07"
+
+[vars]
+PUBLIC_FEEDS_ENABLED = "true"

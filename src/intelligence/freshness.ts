@@ -21,6 +21,7 @@ export interface EvidenceFreshness {
 
 export interface FreshnessThresholds {
   "live-market": number;
+  "market-bars": number;
   "options-chain": number;
   "options-flow": number;
   "technical-indicator": number;
@@ -44,6 +45,7 @@ export interface DecisionEvidencePartition {
 
 const DEFAULT_THRESHOLDS: FreshnessThresholds = {
   "live-market": 30_000,
+  "market-bars": 600_000,
   "options-chain": 60_000,
   "options-flow": 120_000,
   "technical-indicator": 600_000,
@@ -51,6 +53,7 @@ const DEFAULT_THRESHOLDS: FreshnessThresholds = {
 
 const REALTIME_CATEGORIES = new Set<ProviderCategory>([
   "live-market",
+  "market-bars",
   "options-chain",
   "options-flow",
   "technical-indicator",
@@ -73,6 +76,7 @@ const SOURCE_TIMESTAMP_KEYS: Record<string, Set<string>> = {
   Intrinio: new Set(["timestamp"]),
   Benzinga: new Set(["updated"]),
   Finnhub: new Set(["t"]),
+  "Twelve Data": new Set(["timestamp"]),
   "Alpha Vantage": new Set(["timestamp"]),
   "Unusual Whales": new Set([
     "created_at",

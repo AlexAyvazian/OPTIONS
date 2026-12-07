@@ -215,6 +215,49 @@ describe("deriveOptionsAnalysis", () => {
     });
   });
 
+
+  it("ranks directional contracts by executable spread, delta, volume and open interest instead of blindly choosing ATM", () => {
+    const result = deriveOptionsAnalysis(
+      [
+        envelope("Tradier", [
+          {
+            symbol: "NVDA261218C00200000",
+            option_type: "call",
+            strike: 200,
+            expiration_date: "2026-12-18",
+            bid: 4.55,
+            ask: 5.45,
+            volume: 8,
+            open_interest: 40,
+            greeks: { delta: 0.50, mid_iv: 0.40 },
+          },
+          {
+            symbol: "NVDA261218C00195000",
+            option_type: "call",
+            strike: 195,
+            expiration_date: "2026-12-18",
+            bid: 7.85,
+            ask: 8.10,
+            volume: 850,
+            open_interest: 4200,
+            greeks: { delta: 0.62, mid_iv: 0.39 },
+          },
+        ]),
+      ],
+      199,
+    );
+
+    expect(result.sources[0].atmCall?.strike).toBe(200);
+    expect(result.sources[0].bestCall).toMatchObject({
+      strike: 195,
+      spreadPct: 3.134796,
+      delta: 0.62,
+      volume: 850,
+      openInterest: 4200,
+    });
+    expect(result.sources[0].bestCallScore).toBeGreaterThan(80);
+  });
+
   it("ignores invalid quotes and returns unavailable metrics instead of manufacturing values", () => {
     const result = deriveOptionsAnalysis(
       [
