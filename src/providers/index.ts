@@ -8,6 +8,5 @@ export * from "./the-news-api.js";
 export * from "./currents.js";
 export * from "./gdelt.js";
 export * from "./truth-social.js";
-export * from "./fmp.js";
 export * from "./fred.js";
 export * from "./sec.js";
