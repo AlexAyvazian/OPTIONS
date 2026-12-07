@@ -39,42 +39,25 @@ function numberOrNull(value:unknown):number|null{
 
 function timestampMs(value:unknown):number|null{
   const numeric=numberOrNull(value);
-  if(numeric!=null&&numeric>0){
-    return numeric>=1e12?numeric:numeric*1000;
-  }
-  if(typeof value==="string"){
-    const parsed=Date.parse(value);
-    return Number.isFinite(parsed)?parsed:null;
-  }
+  if(numeric!=null&&numeric>0) return numeric>=1e12?numeric:numeric*1000;
   return null;
 }
 
-function quoteFrom(
-  rows:unknown[],
-  symbol:string,
-  now:Date,
-):MonitorQuote|null{
-  const normalized=symbol.trim().toUpperCase();
-  for(const raw of rows){
-    if(!raw||typeof raw!=="object"||Array.isArray(raw)) continue;
-    const row=raw as Record<string,unknown>;
-    const rowSymbol=typeof row.symbol==="string"?row.symbol.trim().toUpperCase():"";
-    if(rowSymbol!==normalized) continue;
-
-    const tradeMs=timestampMs(row.trade_date);
-    const ageMs=tradeMs==null?null:Math.max(0,now.getTime()-tradeMs);
-    return {
-      symbol:rowSymbol,
-      last:numberOrNull(row.last),
-      bid:numberOrNull(row.bid),
-      ask:numberOrNull(row.ask),
-      volume:numberOrNull(row.volume),
-      tradeTimestamp:tradeMs==null?null:new Date(tradeMs).toISOString(),
-      ageMs,
-      fresh:ageMs!=null&&ageMs<=30_000,
-    };
-  }
-  return null;
+function finnhubQuote(rows:unknown[],symbol:string,now:Date):MonitorQuote|null{
+  const row=rows.find((value)=>value&&typeof value==="object"&&!Array.isArray(value)) as Record<string,unknown>|undefined;
+  if(!row) return null;
+  const tradeMs=timestampMs(row.t);
+  const ageMs=tradeMs==null?null:Math.max(0,now.getTime()-tradeMs);
+  return {
+    symbol:symbol.trim().toUpperCase(),
+    last:numberOrNull(row.c),
+    bid:null,
+    ask:null,
+    volume:null,
+    tradeTimestamp:tradeMs==null?null:new Date(tradeMs).toISOString(),
+    ageMs,
+    fresh:ageMs!=null&&ageMs<=30_000,
+  };
 }
 
 export function createMonitorHandler(
@@ -93,20 +76,19 @@ export function createMonitorHandler(
     const symbol=url.searchParams.get("symbol")?.trim().toUpperCase();
     if(!symbol) return json({error:"symbol query parameter is required"},400);
 
-    const option=url.searchParams.get("option")?.trim().toUpperCase()||null;
-    const tradier=runtime.clients.tradier;
-    if(!tradier) return json({error:"Tradier is not configured"},503);
+    const finnhub=runtime.clients.finnhub;
+    if(!finnhub) return json({error:"Finnhub is not configured"},503);
 
     try{
-      const symbols=option?[symbol,option]:[symbol];
-      const envelope=await tradier.getQuotes(symbols,true);
+      const envelope=await finnhub.getQuote(symbol);
       const rows=Array.isArray(envelope.data)?envelope.data:[];
       const observedAt=now();
-
       return json({
         generatedAt:observedAt.toISOString(),
-        underlying:quoteFrom(rows,symbol,observedAt),
-        option:option?quoteFrom(rows,option,observedAt):null,
+        underlying:finnhubQuote(rows,symbol,observedAt),
+        option:null,
+        optionQuoteAvailable:false,
+        note:"Read-only free stack monitors the underlying only; no brokerage or order API is connected.",
       },200);
     }catch(error){
       return json({
