@@ -42,8 +42,12 @@ export function createAppRequestHandler(
   const gatewaySecret=value(env,"OPTIONGUARD_GATEWAY_SECRET");
   const fetchImpl=options.fetchImpl??fetch;
 
-  async function proxyAnalyze(request:Request):Promise<Response>{
-    if(!gatewayUrl) return analyzeHandler(request);
+  async function proxyGateway(request:Request):Promise<Response>{
+    if(!gatewayUrl){
+      if(new URL(request.url).pathname==="/api/analyze") return analyzeHandler(request);
+      const { createMonitorHandler }=await import("../api/monitor.js");
+      return createMonitorHandler(env,options)(request);
+    }
     if(!gatewaySecret){
       return jsonResponse({error:"OPTIONGUARD_GATEWAY_SECRET is required when OPTIONGUARD_GATEWAY_URL is configured"},500);
     }
@@ -76,8 +80,8 @@ export function createAppRequestHandler(
   return async(request)=>{
     const url=new URL(request.url);
 
-    if(url.pathname==="/api/analyze"){
-      return proxyAnalyze(request);
+    if(url.pathname==="/api/analyze"||url.pathname==="/api/monitor"){
+      return proxyGateway(request);
     }
 
     if(
