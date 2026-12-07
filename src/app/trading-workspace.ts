@@ -95,6 +95,10 @@ export function createTradingWorkspace(
       const analysis=analyzeEvidence(snapshot.evidence,analysisNow);
       const derived=deriveMarketAnalysis(analysis.decisionEvidence,{now:analysisNow});
       const optionsAnalysis=deriveOptionsAnalysis(
+        snapshot.evidence,
+        derived.livePrice.referencePrice,
+      );
+      const decisionOptionsAnalysis=deriveOptionsAnalysis(
         analysis.decisionEvidence,
         derived.livePrice.referencePrice,
       );
@@ -107,7 +111,7 @@ export function createTradingWorkspace(
       );
       const news=analyzeNewsEvidence(analysis.decisionEvidence);
       const primaryOptions=
-        optionsAnalysis.sources.find((source)=>source.source==="Tradier")??null;
+        decisionOptionsAnalysis.sources.find((source)=>source.source==="MarketData.app")??null;
 
       const tradePlan=buildTradePlan({
         symbol:snapshot.symbol,
