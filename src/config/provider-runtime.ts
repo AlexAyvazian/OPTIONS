@@ -6,7 +6,7 @@ import { createFredClient } from "../providers/fred.js";
 import { createGdeltClient } from "../providers/gdelt.js";
 import { createSecClient } from "../providers/sec.js";
 import { createTheNewsApiClient } from "../providers/the-news-api.js";
-import { createTradierClient } from "../providers/tradier.js";
+import { createMarketDataClient } from "../providers/market-data.js";
 import { createTruthSocialClient } from "../providers/truth-social.js";
 import { createTwelveDataClient } from "../providers/twelve-data.js";
 import type { Clock, FetchLike } from "../providers/types.js";
@@ -14,7 +14,7 @@ import type { Clock, FetchLike } from "../providers/types.js";
 export type Environment=Record<string,string|undefined>;
 
 export type ProviderId=
-  | "tradier"
+  | "marketData"
   | "twelveData"
   | "finnhub"
   | "theNewsApi"
@@ -64,11 +64,11 @@ export function createProviderRuntime(
   const clients:EvidenceSnapshotClients={};
   const status:ProviderStatus[]=[];
 
-  const tradier=value(env,"TRADIER_ACCESS_TOKEN");
-  status.push(keyedStatus("tradier","Tradier","TRADIER_ACCESS_TOKEN",Boolean(tradier)));
-  if(tradier){
-    clients.tradier=createTradierClient({
-      accessToken:tradier,fetchImpl:options.fetchImpl,now:options.now,
+  const marketData=value(env,"MARKETDATA_TOKEN");
+  status.push(keyedStatus("marketData","MarketData.app","MARKETDATA_TOKEN",Boolean(marketData)));
+  if(marketData){
+    clients.marketData=createMarketDataClient({
+      token:marketData,fetchImpl:options.fetchImpl,now:options.now,
     });
   }
 
