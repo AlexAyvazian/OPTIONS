@@ -15,8 +15,14 @@ describe("createAppRequestHandler",()=>{
     expect(html).toContain('id="trade-decision"');
     expect(html).toContain('id="decision-action"');
     expect(html).toContain('id="decision-contract"');
+    expect(html).toContain('id="decision-expected-move"');
+    expect(html).toContain('id="decision-expected-range"');
+    expect(html).toContain('id="save-journal"');
+    expect(html).toContain('id="journal-list"');
     expect(html).toContain('id="social-panel"');
     expect(html).toContain('id="social-events"');
+    expect(html).toContain('id="news-panel"');
+    expect(html).toContain('id="news-events"');
     expect(html).toContain('id="technicals-panel"');
     expect(html).toContain('id="technical-rsi"');
     expect(html).toContain('id="options-derived"');
@@ -41,6 +47,9 @@ describe("createAppRequestHandler",()=>{
     expect(script).toContain("renderTradePlan");
     expect(script).toContain("renderSocial");
     expect(script).toContain("renderTechnicals");
+    expect(script).toContain("renderNews");
+    expect(script).toContain("saveJournalEntry");
+    expect(script).toContain("optionguard-journal-v1");
     expect(script).not.toContain("renderAiDecision");
   });
 
