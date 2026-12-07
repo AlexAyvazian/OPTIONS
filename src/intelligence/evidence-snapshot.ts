@@ -39,6 +39,7 @@ interface FredEvidenceClient {
   }):Promise<ProviderEnvelope<unknown>>;
 }
 interface SecEvidenceClient {
+  resolveCik(symbol:string):Promise<string|null>;
   getSubmissions(cik:string|number):Promise<ProviderEnvelope<unknown>>;
   getCompanyFacts(cik:string|number):Promise<ProviderEnvelope<unknown>>;
 }
@@ -296,11 +297,28 @@ export async function buildEvidenceSnapshot(
     }
   }
 
-  if(request.clients.sec&&request.cik!=null&&String(request.cik).trim()){
+  if(request.clients.sec){
     const client=request.clients.sec;
-    const cik=request.cik;
-    tasks.push({source:"SEC EDGAR",operation:"submissions",run:()=>client.getSubmissions(cik)});
-    tasks.push({source:"SEC EDGAR",operation:"company-facts",run:()=>client.getCompanyFacts(cik)});
+    let resolvedCik: string | number | null =
+      request.cik!=null&&String(request.cik).trim()?request.cik:null;
+
+    if(resolvedCik==null){
+      try{
+        resolvedCik=await client.resolveCik(symbol);
+      }catch(reason){
+        failures.push(failureFor({
+          source:"SEC EDGAR",
+          operation:"ticker-to-cik",
+          run:()=>Promise.reject(reason),
+        },reason));
+      }
+    }
+
+    if(resolvedCik!=null){
+      const cik=resolvedCik;
+      tasks.push({source:"SEC EDGAR",operation:"submissions",run:()=>client.getSubmissions(cik)});
+      tasks.push({source:"SEC EDGAR",operation:"company-facts",run:()=>client.getCompanyFacts(cik)});
+    }
   }
 
   await settleTasks(tasks,evidence,failures);
