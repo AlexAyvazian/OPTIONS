@@ -47,14 +47,6 @@ export interface TradingWorkspaceRequest {
   riskPct?:number;
 }
 
-export interface DisabledAiDecisionState {
-  status:"unconfigured";
-  model:null;
-  responseId:null;
-  decision:null;
-  error:null;
-}
-
 export interface TradingWorkspaceResult {
   snapshot:EvidenceSnapshot;
   analysis:EvidenceAnalysis;
@@ -64,7 +56,6 @@ export interface TradingWorkspaceResult {
   technicals:TechnicalAnalysis;
   social:SocialCatalystAnalysis;
   tradePlan:TradePlan;
-  aiDecision:DisabledAiDecisionState;
 }
 
 export interface TradingWorkspace {
@@ -130,13 +121,6 @@ export function createTradingWorkspace(
         technicals,
         social,
         tradePlan,
-        aiDecision:{
-          status:"unconfigured",
-          model:null,
-          responseId:null,
-          decision:null,
-          error:null,
-        },
       };
     },
   };
