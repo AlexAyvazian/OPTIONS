@@ -19,6 +19,24 @@ describe("OptionGuard Cloudflare evidence gateway",()=>{
     expect(response.status).toBe(401);
   });
 
+  it("protects the live monitor route with the same shared secret",async()=>{
+    const env={OPTIONGUARD_GATEWAY_SECRET:"shared-secret"};
+    const unauthorized=await worker.fetch(
+      new Request("https://worker.test/api/monitor?symbol=SPY"),
+      env,
+    );
+    expect(unauthorized.status).toBe(401);
+
+    const authorized=await worker.fetch(
+      new Request("https://worker.test/api/monitor?symbol=SPY",{
+        headers:{"x-optionguard-gateway-secret":"shared-secret"},
+      }),
+      env,
+    );
+    expect(authorized.status).toBe(503);
+    expect(await authorized.json()).toEqual({error:"Tradier is not configured"});
+  });
+
   it("runs the analysis endpoint inside Cloudflare when authorized",async()=>{
     const env={OPTIONGUARD_GATEWAY_SECRET:"shared-secret"};
     const response=await worker.fetch(
