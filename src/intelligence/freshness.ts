@@ -67,12 +67,6 @@ const SOURCE_TIMESTAMP_KEYS: Record<string, Set<string>> = {
     "sip_timestamp",
     "participant_timestamp",
   ]),
-  Tradier: new Set([
-    "trade_date",
-    "bid_date",
-    "ask_date",
-    "updated_at",
-  ]),
   "MarketData.app": new Set(["updated"]),
   Intrinio: new Set(["timestamp"]),
   Benzinga: new Set(["updated"]),
