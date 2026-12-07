@@ -10,7 +10,7 @@ describe("createAppRequestHandler",()=>{
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
     const html=await response.text();
-    expect(html).toContain("Options Trading Command Center");
+    expect(html).toContain("Options Insight Command Center");
     expect(html).toContain('id="analysis-form"');
     expect(html).toContain('id="trade-decision"');
     expect(html).toContain('id="decision-action"');
