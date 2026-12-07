@@ -13,6 +13,10 @@ import {
   type DerivedMarketAnalysis,
 } from "../intelligence/derived-market-analysis.js";
 import {
+  analyzeNewsEvidence,
+  type NewsAnalysis,
+} from "../intelligence/news-analysis.js";
+import {
   deriveOptionsAnalysis,
   type DerivedOptionsAnalysis,
 } from "../intelligence/derived-options-analysis.js";
@@ -55,6 +59,7 @@ export interface TradingWorkspaceResult {
   ownership:OwnershipActivityAnalysis;
   technicals:TechnicalAnalysis;
   social:SocialCatalystAnalysis;
+  news:NewsAnalysis;
   tradePlan:TradePlan;
 }
 
@@ -98,6 +103,7 @@ export function createTradingWorkspace(
         snapshot.symbol,
         analysisNow,
       );
+      const news=analyzeNewsEvidence(analysis.decisionEvidence);
       const primaryOptions=
         optionsAnalysis.sources.find((source)=>source.source==="Tradier")??null;
 
@@ -121,6 +127,7 @@ export function createTradingWorkspace(
         ownership,
         technicals,
         social,
+        news,
         tradePlan,
       };
     },
