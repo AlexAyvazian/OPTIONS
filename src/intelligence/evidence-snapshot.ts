@@ -75,6 +75,7 @@ export interface EvidenceSnapshotRequest {
   macroSeries?:string[];
   cik?:string|number;
   socialHandles?:string[];
+  profile?:"full"|"live";
   clients:EvidenceSnapshotClients;
   now?:()=>Date;
 }
@@ -194,6 +195,7 @@ export async function buildEvidenceSnapshot(
   const evidence:ProviderEnvelope<unknown>[]=[];
   const failures:EvidenceFailure[]=[];
   let selectedExpiration=request.expiration?.trim()||null;
+  const liveProfile=request.profile==="live";
 
   if(request.clients.tradier){
     const tradier=request.clients.tradier;
@@ -276,7 +278,7 @@ export async function buildEvidenceSnapshot(
     }
   }
 
-  if(request.clients.bargoCongress){
+  if(!liveProfile&&request.clients.bargoCongress){
     const client=request.clients.bargoCongress;
     tasks.push({
       source:"Bargo Congress",
@@ -285,7 +287,7 @@ export async function buildEvidenceSnapshot(
     });
   }
 
-  if(request.clients.fred){
+  if(!liveProfile&&request.clients.fred){
     const client=request.clients.fred;
     for(const seriesId of normalizeMacroSeries(request.macroSeries)){
       tasks.push({
@@ -295,7 +297,7 @@ export async function buildEvidenceSnapshot(
     }
   }
 
-  if(request.clients.sec){
+  if(!liveProfile&&request.clients.sec){
     const client=request.clients.sec;
     let resolvedCik: string | number | null =
       request.cik!=null&&String(request.cik).trim()?request.cik:null;
