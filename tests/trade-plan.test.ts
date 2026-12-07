@@ -37,6 +37,13 @@ describe("OptionGuard trade plan", () => {
       upper: 150.21,
     });
     expect(result.expectedMove?.movePct).toBe(7.29);
+    expect(result.breakevenProbability).toMatchObject({
+      probabilityPct: 38.64,
+      threshold: 142.6,
+      dte: 11,
+      iv: 0.42,
+    });
+    expect(result.breakevenProbability?.method).toMatch(/lognormal/i);
   });
 
 
