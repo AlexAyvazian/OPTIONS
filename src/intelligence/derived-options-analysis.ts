@@ -40,6 +40,10 @@ export interface OptionsSourceSummary {
   liquidity: OptionsLiquidity;
   atmCall: NormalizedOptionContract | null;
   atmPut: NormalizedOptionContract | null;
+  bestCall: NormalizedOptionContract | null;
+  bestPut: NormalizedOptionContract | null;
+  bestCallScore: number | null;
+  bestPutScore: number | null;
 }
 
 export interface OptionsCrossSourceSummary {
@@ -320,6 +324,65 @@ function closestAtm(
   return candidates[0] ?? null;
 }
 
+function directionalContractScore(
+  contract:NormalizedOptionContract,
+  referencePrice:number|null,
+):number|null{
+  if(
+    referencePrice==null ||
+    referencePrice<=0 ||
+    contract.strike==null ||
+    contract.strike<=0 ||
+    contract.bid==null ||
+    contract.ask==null ||
+    contract.mid==null ||
+    contract.spreadPct==null ||
+    contract.spreadPct>20
+  ){
+    return null;
+  }
+
+  const absDelta=contract.delta==null?null:Math.abs(contract.delta);
+  const spreadScore=35*Math.max(0,1-Math.min(contract.spreadPct,20)/20);
+  const deltaScore=absDelta==null
+    ? 15
+    : 30*Math.max(0,1-Math.abs(absDelta-0.55)/0.35);
+  const oiScore=contract.openInterest==null
+    ? 0
+    : 20*Math.min(1,Math.log10(contract.openInterest+1)/4);
+  const volumeScore=contract.volume==null
+    ? 0
+    : 10*Math.min(1,Math.log10(contract.volume+1)/3);
+  const moneynessDistance=Math.abs(contract.strike-referencePrice)/referencePrice;
+  const moneynessScore=5*Math.max(0,1-moneynessDistance/0.10);
+
+  return round(spreadScore+deltaScore+oiScore+volumeScore+moneynessScore);
+}
+
+function bestDirectionalContract(
+  contracts:NormalizedOptionContract[],
+  type:OptionType,
+  referencePrice:number|null,
+):{contract:NormalizedOptionContract|null;score:number|null}{
+  const ranked=contracts
+    .filter((contract)=>contract.type===type)
+    .map((contract)=>({
+      contract,
+      score:directionalContractScore(contract,referencePrice),
+    }))
+    .filter((item):item is {contract:NormalizedOptionContract;score:number}=>
+      item.score!=null
+    )
+    .sort((a,b)=>
+      b.score-a.score ||
+      (a.contract.spreadPct??Infinity)-(b.contract.spreadPct??Infinity) ||
+      Math.abs((a.contract.strike??0)-(referencePrice??0))-
+        Math.abs((b.contract.strike??0)-(referencePrice??0))
+    );
+
+  return ranked[0]??{contract:null,score:null};
+}
+
 function ratio(put: number, call: number, hasPut: boolean, hasCall: boolean): number | null {
   if (!hasPut || !hasCall || call <= 0) return null;
   return round(put / call);
@@ -372,6 +435,9 @@ function summarizeSource(
           ? "moderate"
           : "wide";
 
+  const bestCall=bestDirectionalContract(contracts,"call",referencePrice);
+  const bestPut=bestDirectionalContract(contracts,"put",referencePrice);
+
   return {
     source,
     contractCount: contracts.length,
@@ -401,6 +467,10 @@ function summarizeSource(
     liquidity,
     atmCall: closestAtm(contracts, "call", referencePrice),
     atmPut: closestAtm(contracts, "put", referencePrice),
+    bestCall: bestCall.contract,
+    bestPut: bestPut.contract,
+    bestCallScore: bestCall.score,
+    bestPutScore: bestPut.score,
   };
 }
 
