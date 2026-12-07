@@ -110,6 +110,7 @@ export function createTradingWorkspace(
         social,
         accountSize:request.accountSize,
         riskPct:request.riskPct,
+        asOf:analysisNow,
       });
 
       return {
