@@ -67,7 +67,7 @@ npm start
 
 The server listens on `PORT` when provided and otherwise uses port `3000`.
 
-For local credentials, set the environment variables in your shell before `npm start`. The committed `.env.example` lists the wider set of planned integrations as well.
+For local credentials, set the environment variables in your shell before `npm start`. In deployment, this project uses Cloudflare for API keys/secrets and Render for hosting. The committed `.env.example` contains only the variables the application may consume; it does not define a Supabase dependency.
 
 ## API
 
@@ -109,4 +109,3 @@ It also starts the compiled production server and smoke-tests the health endpoin
 - portfolio and position context
 - trade-structure/risk modeling
 - journal and outcome tracking
-- authentication and user persistence

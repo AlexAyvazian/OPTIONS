@@ -19,7 +19,8 @@ OptionGuard is a multi-source trading intelligence system. Its core rule is that
 - Fundamentals / filings: SEC EDGAR, Financial Modeling Prep, Finnhub
 - Macro: FRED and economic calendars
 - AI reasoning: OpenAI
-- Persistence/auth: Supabase
+- API keys / secrets: Cloudflare
+- Hosting: Render
 
 ## Non-negotiable evidence model
 
