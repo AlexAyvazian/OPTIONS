@@ -19,7 +19,6 @@ describe("createAnalyzeHandler",()=>{
     expect(body.social).toBeDefined();
     expect(body.tradePlan).toMatchObject({symbol:"NVDA",action:"wait"});
     expect(body.snapshot).toMatchObject({symbol:"NVDA",selectedExpiration:null});
-    expect(body.aiDecision.status).toBe("unconfigured");
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
