@@ -1,7 +1,7 @@
 import type { EvidenceSnapshotClients } from "../intelligence/evidence-snapshot.js";
+import { createBargoCongressClient } from "../providers/bargo-congress.js";
 import { createCurrentsClient } from "../providers/currents.js";
 import { createFinnhubClient } from "../providers/finnhub.js";
-import { createFmpClient } from "../providers/fmp.js";
 import { createFredClient } from "../providers/fred.js";
 import { createGdeltClient } from "../providers/gdelt.js";
 import { createSecClient } from "../providers/sec.js";
@@ -11,9 +11,9 @@ import { createTruthSocialClient } from "../providers/truth-social.js";
 import { createTwelveDataClient } from "../providers/twelve-data.js";
 import type { Clock, FetchLike } from "../providers/types.js";
 
-export type Environment = Record<string,string|undefined>;
+export type Environment=Record<string,string|undefined>;
 
-export type ProviderId =
+export type ProviderId=
   | "tradier"
   | "twelveData"
   | "finnhub"
@@ -21,7 +21,7 @@ export type ProviderId =
   | "currents"
   | "gdelt"
   | "truthSocial"
-  | "fmp"
+  | "bargoCongress"
   | "fred"
   | "sec";
 
@@ -30,7 +30,7 @@ export interface ProviderStatus {
   name:string;
   configured:boolean;
   missing:string[];
-  access:"free-core"|"free-keyless"|"optional-free-plan";
+  access:"free-core"|"free-keyless";
 }
 
 export interface ProviderRuntime {
@@ -43,7 +43,7 @@ export interface ProviderRuntimeOptions {
   now?:Clock;
 }
 
-function value(env:Environment,key:string):string|undefined {
+function value(env:Environment,key:string):string|undefined{
   const candidate=env[key]?.trim();
   return candidate?candidate:undefined;
 }
@@ -53,9 +53,8 @@ function keyedStatus(
   name:string,
   envKey:string,
   configured:boolean,
-  access:ProviderStatus["access"]="free-core",
 ):ProviderStatus{
-  return {id,name,configured,missing:configured?[]:[envKey],access};
+  return {id,name,configured,missing:configured?[]:[envKey],access:"free-core"};
 }
 
 export function createProviderRuntime(
@@ -106,20 +105,19 @@ export function createProviderRuntime(
   }
 
   const publicFeedsEnabled=(value(env,"PUBLIC_FEEDS_ENABLED")??"").toLowerCase()==="true";
+  const publicMissing=publicFeedsEnabled?[]:["PUBLIC_FEEDS_ENABLED=true"];
 
   status.push({
-    id:"gdelt",
-    name:"GDELT",
-    configured:publicFeedsEnabled,
-    missing:publicFeedsEnabled?[]:["PUBLIC_FEEDS_ENABLED=true"],
-    access:"free-keyless",
+    id:"gdelt",name:"GDELT",configured:publicFeedsEnabled,
+    missing:publicMissing,access:"free-keyless",
   });
   status.push({
-    id:"truthSocial",
-    name:"Truth Social public feed",
-    configured:publicFeedsEnabled,
-    missing:publicFeedsEnabled?[]:["PUBLIC_FEEDS_ENABLED=true"],
-    access:"free-keyless",
+    id:"truthSocial",name:"Truth Social public feed",configured:publicFeedsEnabled,
+    missing:publicMissing,access:"free-keyless",
+  });
+  status.push({
+    id:"bargoCongress",name:"Bargo Congress disclosures",configured:publicFeedsEnabled,
+    missing:publicMissing,access:"free-keyless",
   });
 
   if(publicFeedsEnabled){
@@ -127,15 +125,8 @@ export function createProviderRuntime(
     clients.truthSocial=createTruthSocialClient({
       fetchImpl:options.fetchImpl,now:options.now,
     });
-  }
-
-  const fmp=value(env,"FMP_API_KEY");
-  status.push(keyedStatus(
-    "fmp","Financial Modeling Prep","FMP_API_KEY",Boolean(fmp),"optional-free-plan",
-  ));
-  if(fmp){
-    clients.fmp=createFmpClient({
-      apiKey:fmp,fetchImpl:options.fetchImpl,now:options.now,
+    clients.bargoCongress=createBargoCongressClient({
+      fetchImpl:options.fetchImpl,now:options.now,
     });
   }
 
