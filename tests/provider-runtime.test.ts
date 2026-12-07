@@ -4,7 +4,7 @@ import { createProviderRuntime } from "../src/config/provider-runtime.js";
 describe("createProviderRuntime free-only production contract", () => {
   it("instantiates the free-first providers and always-on keyless sources", () => {
     const runtime=createProviderRuntime({
-      TRADIER_ACCESS_TOKEN:"tradier-secret",
+      MARKETDATA_TOKEN:"marketdata-secret",
       TWELVE_DATA_API_KEY:"twelve-secret",
       FINNHUB_API_KEY:"finnhub-secret",
       THE_NEWS_API_TOKEN:"news-secret",
@@ -16,11 +16,11 @@ describe("createProviderRuntime free-only production contract", () => {
 
     expect(Object.keys(runtime.clients).sort()).toEqual([
       "bargoCongress","currents","finnhub","fred","gdelt","sec","theNewsApi",
-      "tradier","truthSocial","twelveData",
+      "marketData","truthSocial","twelveData",
     ]);
 
     expect(runtime.status.map((item)=>item.id)).toEqual([
-      "tradier","twelveData","finnhub","theNewsApi","currents",
+      "marketData","twelveData","finnhub","theNewsApi","currents",
       "gdelt","truthSocial","bargoCongress","fred","sec",
     ]);
     expect(runtime.status.find((item)=>item.id==="gdelt")).toMatchObject({
@@ -33,10 +33,10 @@ describe("createProviderRuntime free-only production contract", () => {
   });
 
   it("does not require paid-provider credentials and reports only free-core missing keys", () => {
-    const runtime=createProviderRuntime({TRADIER_ACCESS_TOKEN:"token"});
+    const runtime=createProviderRuntime({MARKETDATA_TOKEN:"token"});
 
-    expect(Object.keys(runtime.clients).sort()).toEqual(["tradier"]);
-    expect(runtime.status.find((item)=>item.id==="tradier")).toMatchObject({
+    expect(Object.keys(runtime.clients).sort()).toEqual(["marketData"]);
+    expect(runtime.status.find((item)=>item.id==="marketData")).toMatchObject({
       configured:true,missing:[],
     });
     expect(runtime.status.find((item)=>item.id==="twelveData")).toMatchObject({
@@ -73,7 +73,7 @@ describe("createProviderRuntime free-only production contract", () => {
 
   it("never exposes credential values in provider status output", () => {
     const secrets={
-      TRADIER_ACCESS_TOKEN:"tradier-super-secret",
+      MARKETDATA_TOKEN:"marketdata-super-secret",
       TWELVE_DATA_API_KEY:"twelve-super-secret",
       FINNHUB_API_KEY:"finnhub-super-secret",
       THE_NEWS_API_TOKEN:"news-super-secret",
