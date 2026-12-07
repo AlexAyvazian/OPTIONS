@@ -1,92 +1,69 @@
 # OPTIONS / OptionGuard
 
-OptionGuard is an **options trading command center**. Its job is not to hide several feeds behind one opaque score. It preserves what each source actually reported, checks whether realtime evidence is fresh, and then builds a separate, inspectable trade plan.
+OptionGuard is an **insight-only options decision-support dashboard**. It does not connect to a brokerage, submit orders, or provide buy/sell execution controls. It preserves what each source actually reported, gates time-sensitive evidence by freshness, and separates current market context from historical options structure.
 
 The product order is:
 
-**raw source evidence → freshness gate → source-reported signals → OptionGuard-derived technical/risk context → ENTER / WAIT / REJECT trade plan**
-
-It does **not** place trades automatically.
+**source evidence → freshness gate → current context → historical options structure → OptionGuard-derived analysis → WAIT / REJECT / directional insight**
 
 ## What the analysis returns
 
-For a ticker, OptionGuard can now return:
+For a ticker, OptionGuard can return:
 
-- raw source-by-source evidence and provider failures
-- live underlying reference price
-- options expiration list and an automatically selected upcoming expiration when none is supplied
-- fresh option chain / Greeks / bid-ask / volume / open interest from Tradier
-- 5-minute OHLCV technical context with OptionGuard-derived EMA 9/21, RSI 14, MACD 12/26/9, VWAP and support/resistance
-- analyst recommendation counts from the free Finnhub path
+- current underlying reference price and 5-minute OHLCV context
+- OptionGuard-derived EMA 9/21, RSI 14, MACD 12/26/9, VWAP and support/resistance
+- historical/free-plan options expirations, chain structure, Greeks, volume, open interest and spread aggregates from MarketData.app
+- analyst recommendation counts from Finnhub
 - independent recent-news evidence from Finnhub, The News API, Currents and GDELT
-- public social-announcement evidence, including the best-effort public Truth Social feed used for Donald Trump posts
-- automatic FRED macro context using DGS10, VIXCLS and FEDFUNDS unless overridden
-- SEC ticker-to-CIK resolution, recent submissions and XBRL company facts
-- official SEC Form 4 filing activity plus keyless Bargo House/Senate STOCK Act disclosures
-- deterministic trade direction and action: **ENTER**, **WAIT**, or **REJECT**
-- liquidity-ranked directional contract from the fresh primary chain using spread, delta, volume, open interest and moneyness
-- IV/DTE expected-move range with the formula disclosed
-- deduplicated news so syndicated copies do not count as separate catalysts
-- browser-local trade journal with no database dependency
-- contract ask, maximum premium loss, breakeven, underlying stop/invalidation and target
-- optional account-size / risk-percent position sizing
-- late-entry, overbought/oversold, source-conflict, fresh-social-catalyst and wide-spread warnings
+- public social-announcement evidence, including the best-effort public Truth Social reader
+- FRED macro context using DGS10, VIXCLS and FEDFUNDS unless overridden
+- SEC ticker-to-CIK resolution, recent submissions, XBRL company facts and Form 4 activity
+- keyless Bargo House/Senate STOCK Act disclosures
+- deduplicated news, freshness status, source failures and conflict warnings
+- a browser-local journal with no database dependency
 
-Raw social posts remain visible. Any topic/ticker exposure mapping is explicitly labeled as OptionGuard-derived rather than attributed to the author.
+MarketData.app's free options data is intentionally treated as **historical context**, not as an executable quote. Historical option rows can contribute to derived liquidity/structure summaries, but they are excluded from fresh-entry decisions and raw MarketData rows are not redistributed through the public API.
 
 ## Free-first production data stack
 
-The production runtime activates only the free-first stack:
-
 | Source | Role | Credential |
 | --- | --- | --- |
-| Tradier | Primary live stocks/options, expirations, chain, Greeks | `TRADIER_ACCESS_TOKEN` |
-| Twelve Data | 5-minute bars used for OptionGuard technical calculations | `TWELVE_DATA_API_KEY` |
-| Finnhub | Quote, company news, recommendation trends | `FINNHUB_API_KEY` |
+| MarketData.app | Historical options expirations, chain structure and Greeks | `MARKETDATA_TOKEN` |
+| Twelve Data | 5-minute bars for OptionGuard technical calculations | `TWELVE_DATA_API_KEY` |
+| Finnhub | Current underlying quote, company news, recommendation trends | `FINNHUB_API_KEY` |
 | The News API | Independent recent news search | `THE_NEWS_API_TOKEN` |
 | Currents | Independent recent news search | `CURRENTS_API_KEY` |
 | GDELT | Keyless news/event search | none |
 | Truth Social public reader | Best-effort public announcements | none |
 | FRED | Macro series | `FRED_API_KEY` |
 | SEC EDGAR | Filings, XBRL, ticker-to-CIK map | `SEC_USER_AGENT` |
-| Bargo Congress | Keyless House/Senate STOCK Act disclosures; visible attribution required | none |
+| Bargo Congress | Keyless House/Senate STOCK Act disclosures | none |
 
-`PUBLIC_FEEDS_ENABLED=true` explicitly enables GDELT, Bargo Congress, and the public Truth Social reader. This keeps tests/local runs from making accidental internet requests.
+`PUBLIC_FEEDS_ENABLED=true` explicitly enables GDELT, Bargo Congress and the public Truth Social reader.
 
-Paid-only paths are **not part of the production runtime**. In particular, the app no longer requires Alpaca SIP/OPRA, Massive realtime options, Unusual Whales API, Intrinio, Benzinga, Alpha Vantage premium data, or OpenAI API access.
+No brokerage/order API is part of the production runtime. Paid realtime options paths are not required.
 
-Some legacy adapter/test files remain in the repository for regression/reference purposes; they are not instantiated by `createProviderRuntime`.
-
-## Cloudflare secrets + Render hosting
-
-Provider credentials belong in **Cloudflare**, not Render.
+## Hosting
 
 Production request flow:
 
 ```text
-Browser
+Browser on Render static site
   ↓
-Render web service
-  ↓  OPTIONGUARD_GATEWAY_URL + one shared gateway secret
 Cloudflare Worker (optionguard-api)
   ↓
-Free provider APIs / public feeds
+Read-only provider APIs / public feeds
 ```
 
-### Render environment
+The static site calls the Cloudflare Worker directly. The Worker permits the configured Render origin through CORS and retains a shared gateway secret for non-browser/internal callers.
 
-Only:
-
-```text
-OPTIONGUARD_GATEWAY_URL=
-OPTIONGUARD_GATEWAY_SECRET=
-```
-
-### Cloudflare Worker secrets
+### Cloudflare Worker configuration
 
 ```text
 OPTIONGUARD_GATEWAY_SECRET=
-TRADIER_ACCESS_TOKEN=
+OPTIONGUARD_ALLOWED_ORIGIN=https://optionguard-7l0c.onrender.com
+PUBLIC_FEEDS_ENABLED=true
+MARKETDATA_TOKEN=
 TWELVE_DATA_API_KEY=
 FINNHUB_API_KEY=
 THE_NEWS_API_TOKEN=
@@ -95,9 +72,7 @@ FRED_API_KEY=
 SEC_USER_AGENT=
 ```
 
-The checked-in `wrangler.toml` enables `PUBLIC_FEEDS_ENABLED=true`. Provider key values are never returned by the status API.
-
-The Worker rejects `/api/analyze` calls unless the shared `x-optionguard-gateway-secret` header matches.
+Provider credential values are never returned by the status API.
 
 ## API
 
@@ -118,28 +93,15 @@ cik=1045810
 macro=DGS10,VIXCLS,FEDFUNDS
 ```
 
-If `expiration` is omitted, OptionGuard chooses an upcoming Tradier expiration, preferring approximately 30 DTE within a 14–60 day window.
+If `expiration` is omitted, OptionGuard chooses an upcoming MarketData.app expiration, preferring approximately 30 DTE within a 14–60 day window.
 
-If `macro` is omitted, the default macro series are DGS10, VIXCLS and FEDFUNDS.
-
-If `cik` is omitted and SEC is configured, OptionGuard resolves the ticker against the official SEC company ticker map before fetching filings/company facts.
+`GET /api/monitor?symbol=NVDA` monitors the **underlying only** through Finnhub. It does not return an option execution quote and does not connect to a brokerage.
 
 ## Decision boundary
 
-The current deterministic trade planner intentionally refuses to manufacture a trade.
+OptionGuard refuses to present stale historical option quotes as executable data. The planner stays at **WAIT** when it lacks a fresh options chain, even if historical options structure is available for research.
 
-It moves to **WAIT** when, for example:
-
-- there is no fresh live reference price or chain
-- directional evidence is weak/neutral
-- source signals materially conflict
-- derived technical trend contradicts the source direction
-- bullish RSI is already overbought or bearish RSI is already oversold
-- a high-severity public/social catalyst is less than an hour old
-
-It moves to **REJECT** for conditions such as a wide options market or a selected contract exceeding the configured risk budget.
-
-The selected contract is ranked transparently using executable spread, delta fit, volume, open interest, and moneyness. Nearest-to-money is only the fallback when a ranked candidate cannot be produced. The ranking is a deterministic heuristic, not a claim that it is mathematically globally optimal.
+No endpoint in the production runtime places, modifies or cancels an order.
 
 ## Local verification
 
@@ -151,6 +113,4 @@ npm run build
 npm start
 ```
 
-The Node server uses `PORT` when provided and otherwise listens on 3000.
-
-GitHub Actions verifies typecheck, the full test suite, production build, health endpoint, and browser-shell smoke test.
+GitHub Actions verifies typecheck, the full test suite, production build, health endpoint and browser-shell smoke test.
