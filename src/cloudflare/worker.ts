@@ -4,45 +4,80 @@ import type { Environment } from "../config/provider-runtime.js";
 
 type WorkerEnvironment=Environment & {
   OPTIONGUARD_GATEWAY_SECRET?:string;
+  OPTIONGUARD_ALLOWED_ORIGIN?:string;
 };
 
-function json(body:unknown,status:number):Response{
+function json(body:unknown,status:number,headers:HeadersInit={}):Response{
   return new Response(JSON.stringify(body),{
     status,
     headers:{
       "content-type":"application/json; charset=utf-8",
       "cache-control":"no-store",
+      ...headers,
     },
   });
+}
+
+function allowedOrigin(request:Request,env:WorkerEnvironment):string|null{
+  const configured=env.OPTIONGUARD_ALLOWED_ORIGIN?.trim();
+  const origin=request.headers.get("origin")?.trim();
+  return configured&&origin===configured?origin:null;
+}
+
+function corsHeaders(origin:string):HeadersInit{
+  return {
+    "access-control-allow-origin":origin,
+    "access-control-allow-methods":"GET, OPTIONS",
+    "access-control-allow-headers":"Accept, Content-Type",
+    "access-control-max-age":"86400",
+    "vary":"Origin",
+  };
+}
+
+function withCors(response:Response,origin:string|null):Response{
+  if(!origin)return response;
+  const headers=new Headers(response.headers);
+  for(const [name,value] of Object.entries(corsHeaders(origin))){
+    headers.set(name,String(value));
+  }
+  return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
 }
 
 const worker={
   async fetch(request:Request,env:WorkerEnvironment):Promise<Response>{
     const url=new URL(request.url);
+    const browserOrigin=allowedOrigin(request,env);
+
+    if(request.method.toUpperCase()==="OPTIONS"){
+      if(!browserOrigin)return json({error:"origin not allowed"},403);
+      return new Response(null,{status:204,headers:corsHeaders(browserOrigin)});
+    }
 
     if(url.pathname==="/health"){
-      return json({status:"ok",service:"optionguard-gateway"},200);
+      return withCors(json({status:"ok",service:"optionguard-gateway"},200),browserOrigin);
     }
 
     if(url.pathname!=="/api/analyze"&&url.pathname!=="/api/monitor"){
-      return json({error:"not found"},404);
+      return withCors(json({error:"not found"},404),browserOrigin);
     }
 
-    const expected=env.OPTIONGUARD_GATEWAY_SECRET?.trim();
-    if(!expected){
-      return json({error:"gateway secret is not configured"},503);
-    }
+    if(!browserOrigin){
+      const expected=env.OPTIONGUARD_GATEWAY_SECRET?.trim();
+      if(!expected){
+        return json({error:"gateway secret is not configured"},503);
+      }
 
-    const supplied=request.headers.get("x-optionguard-gateway-secret")||"";
-    if(supplied!==expected){
-      return json({error:"unauthorized"},401);
+      const supplied=request.headers.get("x-optionguard-gateway-secret")||"";
+      if(supplied!==expected){
+        return json({error:"unauthorized"},401);
+      }
     }
 
     const handler=
       url.pathname==="/api/monitor"
         ?createMonitorHandler(env)
         :createAnalyzeHandler(env);
-    return handler(request);
+    return withCors(await handler(request),browserOrigin);
   },
 };
 
