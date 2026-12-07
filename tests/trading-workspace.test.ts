@@ -39,7 +39,7 @@ function fullFetch(){
     if(url.hostname==="api.twelvedata.com"&&url.pathname==="/time_series"){
       const values=Array.from({length:60},(_,i)=>{
         const timestamp=new Date(NOW.getTime()-(59-i)*5*60_000);
-        const price=110+i*.5;
+        const price=134+Math.floor(i/2)*.2+(i%2===1?.4:0);
         return {
           datetime:timestamp.toISOString(),
           open:String(price-.2),high:String(price+.6),low:String(price-.5),
