@@ -1,0 +1,276 @@
+import type {
+  NormalizedOptionContract,
+  OptionsLiquidity,
+} from "./derived-options-analysis.js";
+
+export type TradePlanAction = "enter" | "wait" | "reject";
+export type TradeDirection = "bullish" | "bearish" | "neutral";
+
+export interface TradePlanInput {
+  symbol: string;
+  referencePrice: number | null;
+  synthesis: {
+    bias: "bullish" | "bearish" | "mixed" | "neutral";
+    confidence: number;
+    conflict: boolean;
+  };
+  technicals: {
+    trend: "bullish" | "bearish" | "mixed" | "unavailable";
+    rsi14: number | null;
+    latestPrice: number | null;
+    support: number | null;
+    resistance: number | null;
+  };
+  optionSource: {
+    source: string;
+    liquidity: OptionsLiquidity;
+    atmCall: NormalizedOptionContract | null;
+    atmPut: NormalizedOptionContract | null;
+  } | null;
+  social: {
+    highestSeverity: "none" | "low" | "medium" | "high";
+    newestAgeMinutes: number | null;
+  };
+  accountSize?: number;
+  riskPct?: number;
+}
+
+export interface TradeContractPlan {
+  source: string;
+  symbol: string | null;
+  type: "call" | "put";
+  strike: number;
+  expiration: string | null;
+  bid: number | null;
+  ask: number;
+  mid: number | null;
+  spreadPct: number | null;
+  delta: number | null;
+  iv: number | null;
+  theta: number | null;
+  maxLossPerContract: number;
+  breakeven: number;
+  selectionMethod: string;
+}
+
+export interface PositionSizePlan {
+  accountSize: number;
+  riskPct: number;
+  riskBudget: number;
+  contracts: number;
+  plannedMaxLoss: number;
+}
+
+export interface TradePlan {
+  symbol: string;
+  action: TradePlanAction;
+  direction: TradeDirection;
+  confidence: number;
+  contract: TradeContractPlan | null;
+  positionSize: PositionSizePlan | null;
+  entryUnderlying: number | null;
+  stopUnderlying: number | null;
+  targetUnderlying: number | null;
+  reasons: string[];
+  warnings: string[];
+  missing: string[];
+}
+
+function round(value: number, places = 2): number {
+  const factor = 10 ** places;
+  return Math.round((value + Number.EPSILON) * factor) / factor;
+}
+
+export function buildTradePlan(input: TradePlanInput): TradePlan {
+  const reasons: string[] = [];
+  const warnings: string[] = [];
+  const missing: string[] = [];
+
+  const direction: TradeDirection =
+    input.synthesis.bias === "bullish"
+      ? "bullish"
+      : input.synthesis.bias === "bearish"
+        ? "bearish"
+        : "neutral";
+
+  let action: TradePlanAction = "enter";
+
+  if (input.referencePrice == null || input.referencePrice <= 0) {
+    missing.push("fresh live reference price");
+    action = "wait";
+  }
+
+  if (direction === "neutral" || input.synthesis.confidence < 45) {
+    warnings.push("Directional evidence is not strong enough for a new entry.");
+    action = "wait";
+  } else {
+    reasons.push(
+      "Source synthesis is " +
+        direction +
+        " with " +
+        round(input.synthesis.confidence, 0) +
+        "% confidence.",
+    );
+  }
+
+  if (input.synthesis.conflict) {
+    warnings.push("Source disagreement is present.");
+    if (action === "enter") action = "wait";
+  }
+
+  if (
+    input.social.highestSeverity === "high" &&
+    input.social.newestAgeMinutes != null &&
+    input.social.newestAgeMinutes <= 60
+  ) {
+    warnings.push(
+      "Fresh high-severity social catalyst detected; do not chase the first move.",
+    );
+    action = "wait";
+  }
+
+  if (
+    input.technicals.trend !== "unavailable" &&
+    input.technicals.trend !== "mixed" &&
+    direction !== "neutral"
+  ) {
+    if (input.technicals.trend === direction) {
+      reasons.push(
+        "5-minute technical trend confirms the " + direction + " setup.",
+      );
+    } else {
+      warnings.push("Technical trend conflicts with the source synthesis.");
+      action = "wait";
+    }
+  }
+
+  if (input.technicals.rsi14 != null) {
+    if (direction === "bullish" && input.technicals.rsi14 >= 70) {
+      warnings.push("RSI is overbought; late-entry/chasing risk is elevated.");
+      action = "wait";
+    }
+    if (direction === "bearish" && input.technicals.rsi14 <= 30) {
+      warnings.push("RSI is oversold; late-entry/chasing risk is elevated.");
+      action = "wait";
+    }
+  }
+
+  const optionSource = input.optionSource;
+  if (!optionSource) {
+    missing.push("fresh options chain");
+    action = "wait";
+  } else if (optionSource.liquidity === "wide") {
+    warnings.push("Options bid/ask spreads are wide.");
+    action = "reject";
+  }
+
+  const selected =
+    direction === "bullish"
+      ? optionSource?.atmCall ?? null
+      : direction === "bearish"
+        ? optionSource?.atmPut ?? null
+        : null;
+
+  let contract: TradeContractPlan | null = null;
+  let positionSize: PositionSizePlan | null = null;
+
+  if (selected) {
+    if (
+      selected.strike == null ||
+      selected.strike <= 0 ||
+      selected.ask == null ||
+      selected.ask <= 0 ||
+      selected.type == null
+    ) {
+      missing.push("executable option ask/strike");
+      action = "wait";
+    } else {
+      const maxLossPerContract = round(selected.ask * 100);
+      const breakeven =
+        selected.type === "call"
+          ? selected.strike + selected.ask
+          : selected.strike - selected.ask;
+
+      contract = {
+        source: selected.source,
+        symbol: selected.symbol,
+        type: selected.type,
+        strike: selected.strike,
+        expiration: selected.expiration,
+        bid: selected.bid,
+        ask: selected.ask,
+        mid: selected.mid,
+        spreadPct: selected.spreadPct,
+        delta: selected.delta,
+        iv: selected.iv,
+        theta: selected.theta,
+        maxLossPerContract,
+        breakeven: round(breakeven),
+        selectionMethod:
+          "nearest-to-money contract from the fresh primary options chain",
+      };
+
+      if (
+        input.accountSize != null &&
+        input.accountSize > 0 &&
+        input.riskPct != null &&
+        input.riskPct > 0
+      ) {
+        const riskBudget = input.accountSize * (input.riskPct / 100);
+        const contracts = Math.max(
+          0,
+          Math.floor(riskBudget / maxLossPerContract),
+        );
+        positionSize = {
+          accountSize: input.accountSize,
+          riskPct: input.riskPct,
+          riskBudget: round(riskBudget),
+          contracts,
+          plannedMaxLoss: round(contracts * maxLossPerContract),
+        };
+
+        if (contracts < 1) {
+          warnings.push("The contract exceeds the configured risk budget.");
+          action = "reject";
+        }
+      }
+    }
+  } else if (direction !== "neutral" && optionSource) {
+    missing.push("ATM " + (direction === "bullish" ? "call" : "put"));
+    action = "wait";
+  }
+
+  const stopUnderlying =
+    direction === "bullish"
+      ? input.technicals.support
+      : direction === "bearish"
+        ? input.technicals.resistance
+        : null;
+  const targetUnderlying =
+    direction === "bullish"
+      ? input.technicals.resistance
+      : direction === "bearish"
+        ? input.technicals.support
+        : null;
+
+  if (stopUnderlying == null) missing.push("technical invalidation level");
+  if (targetUnderlying == null) missing.push("technical target level");
+
+  return {
+    symbol: input.symbol.trim().toUpperCase(),
+    action,
+    direction,
+    confidence: round(input.synthesis.confidence, 0),
+    contract,
+    positionSize,
+    entryUnderlying:
+      input.referencePrice == null ? null : round(input.referencePrice),
+    stopUnderlying:
+      stopUnderlying == null ? null : round(stopUnderlying),
+    targetUnderlying:
+      targetUnderlying == null ? null : round(targetUnderlying),
+    reasons,
+    warnings,
+    missing: [...new Set(missing)],
+  };
+}
