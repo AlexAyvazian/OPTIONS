@@ -77,6 +77,14 @@ export interface ExpectedMovePlan {
   method: string;
 }
 
+export interface BreakevenProbabilityPlan {
+  probabilityPct:number;
+  threshold:number;
+  dte:number;
+  iv:number;
+  method:string;
+}
+
 export interface TradePlan {
   symbol: string;
   action: TradePlanAction;
@@ -85,6 +93,7 @@ export interface TradePlan {
   contract: TradeContractPlan | null;
   positionSize: PositionSizePlan | null;
   expectedMove: ExpectedMovePlan | null;
+  breakevenProbability: BreakevenProbabilityPlan | null;
   entryUnderlying: number | null;
   stopUnderlying: number | null;
   targetUnderlying: number | null;
@@ -96,6 +105,18 @@ export interface TradePlan {
 function round(value: number, places = 2): number {
   const factor = 10 ** places;
   return Math.round((value + Number.EPSILON) * factor) / factor;
+}
+
+function normalCdf(value:number):number{
+  const sign=value<0?-1:1;
+  const x=Math.abs(value)/Math.sqrt(2);
+  const t=1/(1+0.3275911*x);
+  const erf=sign*(
+    1-
+    (((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*
+      t*Math.exp(-x*x)
+  );
+  return 0.5*(1+erf);
 }
 
 export function buildTradePlan(input: TradePlanInput): TradePlan {
@@ -197,6 +218,7 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
   let contract: TradeContractPlan | null = null;
   let positionSize: PositionSizePlan | null = null;
   let expectedMove: ExpectedMovePlan | null = null;
+  let breakevenProbability: BreakevenProbabilityPlan | null = null;
 
   if (selected) {
     if (
@@ -276,6 +298,27 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
             method:
               "OptionGuard one-standard-deviation approximation: underlying × IV × sqrt(DTE / 365)",
           };
+
+          const timeYears=dte/365;
+          const sigmaRootT=selected.iv*Math.sqrt(timeYears);
+          if(sigmaRootT>0&&breakeven>0){
+            const z=(
+              Math.log(breakeven/input.referencePrice)+
+              0.5*selected.iv*selected.iv*timeYears
+            )/sigmaRootT;
+            const probability=
+              selected.type==="call"
+                ?1-normalCdf(z)
+                :normalCdf(z);
+            breakevenProbability={
+              probabilityPct:round(Math.max(0,Math.min(1,probability))*100),
+              threshold:round(breakeven),
+              dte,
+              iv:selected.iv,
+              method:
+                "OptionGuard rough zero-drift lognormal estimate using current IV and DTE; not a broker probability-of-profit model",
+            };
+          }
         }
       }
 
@@ -333,6 +376,7 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
     contract,
     positionSize,
     expectedMove,
+    breakevenProbability,
     entryUnderlying:
       input.referencePrice == null ? null : round(input.referencePrice),
     stopUnderlying:
