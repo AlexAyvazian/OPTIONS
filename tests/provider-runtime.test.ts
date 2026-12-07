@@ -15,8 +15,8 @@ describe("createProviderRuntime free-only production contract", () => {
     });
 
     expect(Object.keys(runtime.clients).sort()).toEqual([
-      "bargoCongress","currents","finnhub","fred","gdelt","sec","theNewsApi",
-      "marketData","truthSocial","twelveData",
+      "bargoCongress","currents","finnhub","fred","gdelt","marketData","sec",
+      "theNewsApi","truthSocial","twelveData",
     ]);
 
     expect(runtime.status.map((item)=>item.id)).toEqual([
