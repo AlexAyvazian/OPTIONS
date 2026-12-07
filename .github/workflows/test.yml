@@ -35,4 +35,4 @@ jobs:
           done
 
           test "$ready" -eq 1
-          curl --fail --silent http://127.0.0.1:3210/ | grep -q "Multi-Source Trading Intelligence"
+          curl --fail --silent http://127.0.0.1:3210/ | grep -q "Options Trading Command Center"
