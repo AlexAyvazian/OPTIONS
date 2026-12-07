@@ -1,4 +1,5 @@
 import { createAnalyzeHandler } from "../api/analyze.js";
+import { createMonitorHandler } from "../api/monitor.js";
 import type { Environment } from "../config/provider-runtime.js";
 
 type WorkerEnvironment=Environment & {
@@ -23,7 +24,7 @@ const worker={
       return json({status:"ok",service:"optionguard-gateway"},200);
     }
 
-    if(url.pathname!=="/api/analyze"){
+    if(url.pathname!=="/api/analyze"&&url.pathname!=="/api/monitor"){
       return json({error:"not found"},404);
     }
 
@@ -37,7 +38,10 @@ const worker={
       return json({error:"unauthorized"},401);
     }
 
-    const handler=createAnalyzeHandler(env);
+    const handler=
+      url.pathname==="/api/monitor"
+        ?createMonitorHandler(env)
+        :createAnalyzeHandler(env);
     return handler(request);
   },
 };
