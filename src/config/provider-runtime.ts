@@ -105,17 +105,29 @@ export function createProviderRuntime(
     });
   }
 
-  clients.gdelt=createGdeltClient({fetchImpl:options.fetchImpl,now:options.now});
+  const publicFeedsEnabled=(value(env,"PUBLIC_FEEDS_ENABLED")??"").toLowerCase()==="true";
+
   status.push({
-    id:"gdelt",name:"GDELT",configured:true,missing:[],access:"free-keyless",
+    id:"gdelt",
+    name:"GDELT",
+    configured:publicFeedsEnabled,
+    missing:publicFeedsEnabled?[]:["PUBLIC_FEEDS_ENABLED=true"],
+    access:"free-keyless",
+  });
+  status.push({
+    id:"truthSocial",
+    name:"Truth Social public feed",
+    configured:publicFeedsEnabled,
+    missing:publicFeedsEnabled?[]:["PUBLIC_FEEDS_ENABLED=true"],
+    access:"free-keyless",
   });
 
-  clients.truthSocial=createTruthSocialClient({
-    fetchImpl:options.fetchImpl,now:options.now,
-  });
-  status.push({
-    id:"truthSocial",name:"Truth Social public feed",configured:true,missing:[],access:"free-keyless",
-  });
+  if(publicFeedsEnabled){
+    clients.gdelt=createGdeltClient({fetchImpl:options.fetchImpl,now:options.now});
+    clients.truthSocial=createTruthSocialClient({
+      fetchImpl:options.fetchImpl,now:options.now,
+    });
+  }
 
   const fmp=value(env,"FMP_API_KEY");
   status.push(keyedStatus(
