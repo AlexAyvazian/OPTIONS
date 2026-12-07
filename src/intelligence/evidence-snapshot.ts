@@ -1,10 +1,9 @@
 import { ProviderHttpError } from "../providers/http.js";
 import type { ProviderEnvelope } from "../providers/types.js";
 
-interface TradierEvidenceClient {
-  getQuotes(symbols:string[],includeGreeks?:boolean):Promise<ProviderEnvelope<unknown>>;
+interface MarketDataEvidenceClient {
   getOptionExpirations(symbol:string):Promise<ProviderEnvelope<unknown>>;
-  getOptionChain(symbol:string,expiration:string,includeGreeks?:boolean):Promise<ProviderEnvelope<unknown>>;
+  getOptionChain(symbol:string,expiration:string):Promise<ProviderEnvelope<unknown>>;
 }
 interface TwelveDataEvidenceClient {
   getTimeSeries(symbol:string,options?:{interval?:string;outputsize?:number}):Promise<ProviderEnvelope<unknown>>;
@@ -42,7 +41,7 @@ interface SecEvidenceClient {
 }
 
 export interface EvidenceSnapshotClients {
-  tradier?:TradierEvidenceClient;
+  marketData?:MarketDataEvidenceClient;
   twelveData?:TwelveDataEvidenceClient;
   finnhub?:FinnhubEvidenceClient;
   theNewsApi?:TheNewsApiEvidenceClient;
@@ -197,33 +196,27 @@ export async function buildEvidenceSnapshot(
   let selectedExpiration=request.expiration?.trim()||null;
   const liveProfile=request.profile==="live";
 
-  if(request.clients.tradier){
-    const tradier=request.clients.tradier;
-    const quoteTask:EvidenceTask={
-      source:"Tradier",operation:"quotes",
-      run:()=>tradier.getQuotes([symbol],true),
-    };
+  if(request.clients.marketData){
+    const marketData=request.clients.marketData;
     const expirationsTask:EvidenceTask={
-      source:"Tradier",operation:"option-expirations",
-      run:()=>tradier.getOptionExpirations(symbol),
+      source:"MarketData.app",operation:"option-expirations",
+      run:()=>marketData.getOptionExpirations(symbol),
     };
-    const settled=await Promise.allSettled([quoteTask.run(),expirationsTask.run()]);
-    if(settled[0].status==="fulfilled") evidence.push(settled[0].value);
-    else failures.push(failureFor(quoteTask,settled[0].reason));
 
-    if(settled[1].status==="fulfilled"){
-      evidence.push(settled[1].value);
+    try{
+      const expirations=await expirationsTask.run();
+      evidence.push(expirations);
       if(!selectedExpiration){
-        selectedExpiration=autoSelectExpiration(settled[1].value,generatedAt);
+        selectedExpiration=autoSelectExpiration(expirations,generatedAt);
       }
-    }else{
-      failures.push(failureFor(expirationsTask,settled[1].reason));
+    }catch(reason){
+      failures.push(failureFor(expirationsTask,reason));
     }
 
     if(selectedExpiration){
       const chainTask:EvidenceTask={
-        source:"Tradier",operation:"option-chain",
-        run:()=>tradier.getOptionChain(symbol,selectedExpiration as string,true),
+        source:"MarketData.app",operation:"option-chain",
+        run:()=>marketData.getOptionChain(symbol,selectedExpiration as string),
       };
       try{
         evidence.push(await chainTask.run());
