@@ -38,9 +38,10 @@ The Worker entrypoint is `src/cloudflare/worker.ts`. It requires `x-optionguard-
 - Direct social/public announcements: best-effort public Truth Social reader
 - Filings/fundamentals: SEC EDGAR
 - Macro: FRED
-- Optional ownership/government enrichment: FMP when accessible to the supplied free-plan key
+- Insider filing activity: official SEC Form 4 / 4-A filing metadata
+- Congressional disclosures: keyless Bargo Congress feed derived from official STOCK Act filings
 
-Paid-only adapters are not instantiated by the production provider runtime.
+Paid-only adapters are not instantiated by the production provider runtime. FMP is also excluded because the exact ownership/congressional endpoint entitlement was not verified as free.
 
 ## Free-only guardrails
 
@@ -102,7 +103,7 @@ and, when evidence permits:
 - warnings
 - missing evidence
 
-The contract-selection rule is intentionally transparent: nearest-to-money call for bullish setups or put for bearish setups from the freshness-eligible primary Tradier chain.
+The contract-selection rule is intentionally transparent: rank freshness-eligible directional contracts by executable spread, delta fit, volume, open interest, and moneyness; use nearest-to-money only as a fallback.
 
 ## Social catalyst layer
 
