@@ -60,22 +60,17 @@ describe("assessEvidenceFreshness", () => {
     expect(result.ageMs).toBe(15 * 60 * 1000);
   });
 
-  it("recognizes current Tradier quote timestamps without assuming a fixed epoch unit", () => {
-    const timestampMs = Date.parse("2026-11-30T07:29:50.000Z");
+  it("marks free MarketData option snapshots stale from their provider update time", () => {
+    const updated = Math.floor(Date.parse("2026-11-29T21:00:00.000Z") / 1000);
     const result = assessEvidenceFreshness(
-      envelope("Tradier", "live-market", [
-        {
-          symbol: "SPY",
-          trade_date: timestampMs,
-          bid_date: timestampMs - 1000,
-          ask_date: timestampMs - 500,
-        },
+      envelope("MarketData.app", "options-chain", [
+        { symbol: "SPY261218C00600000", updated },
       ]),
       now,
     );
 
-    expect(result.status).toBe("fresh");
-    expect(result.observedAt).toBe("2026-11-30T07:29:50.000Z");
+    expect(result.status).toBe("stale");
+    expect(result.observedAt).toBe("2026-11-29T21:00:00.000Z");
   });
 
 
@@ -231,8 +226,11 @@ describe("partitionDecisionEvidence", () => {
       envelope("Massive", "live-market", [
         { updated: Date.parse("2026-11-30T07:10:00.000Z") * 1_000_000 },
       ]),
-      envelope("Tradier", "options-chain", [
-        { symbol: "NVDA261218C00200000" },
+      envelope("MarketData.app", "options-chain", [
+        {
+          symbol: "NVDA261218C00200000",
+          updated: Math.floor(Date.parse("2026-11-30T07:00:00.000Z") / 1000),
+        },
       ]),
       envelope("Financial Modeling Prep", "analyst-ratings", [
         { symbol: "NVDA", consensus: "Buy" },
@@ -250,7 +248,7 @@ describe("partitionDecisionEvidence", () => {
       status: item.freshness.status,
     }))).toEqual([
       { source: "Massive", status: "stale" },
-      { source: "Tradier", status: "unknown" },
+      { source: "MarketData.app", status: "stale" },
     ]);
   });
 });
