@@ -12,6 +12,7 @@ describe("createProviderRuntime free-only production contract", () => {
       FMP_API_KEY:"fmp-secret",
       FRED_API_KEY:"fred-secret",
       SEC_USER_AGENT:"OptionGuard research@example.com",
+      PUBLIC_FEEDS_ENABLED:"true",
     });
 
     expect(Object.keys(runtime.clients).sort()).toEqual([
@@ -37,9 +38,7 @@ describe("createProviderRuntime free-only production contract", () => {
   it("does not require paid-provider credentials and reports only free-core missing keys", () => {
     const runtime=createProviderRuntime({TRADIER_ACCESS_TOKEN:"token"});
 
-    expect(Object.keys(runtime.clients).sort()).toEqual([
-      "gdelt","tradier","truthSocial",
-    ]);
+    expect(Object.keys(runtime.clients).sort()).toEqual(["tradier"]);
     expect(runtime.status.find((item)=>item.id==="tradier")).toMatchObject({
       configured:true,missing:[],
     });
@@ -54,6 +53,12 @@ describe("createProviderRuntime free-only production contract", () => {
     });
     expect(runtime.status.find((item)=>item.id==="currents")).toMatchObject({
       configured:false,missing:["CURRENTS_API_KEY"],
+    });
+    expect(runtime.status.find((item)=>item.id==="gdelt")).toMatchObject({
+      configured:false,missing:["PUBLIC_FEEDS_ENABLED=true"],access:"free-keyless",
+    });
+    expect(runtime.status.find((item)=>item.id==="truthSocial")).toMatchObject({
+      configured:false,missing:["PUBLIC_FEEDS_ENABLED=true"],access:"free-keyless",
     });
     expect(runtime.status.find((item)=>item.id==="fred")).toMatchObject({
       configured:false,missing:["FRED_API_KEY"],
