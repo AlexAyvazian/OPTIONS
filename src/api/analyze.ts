@@ -136,6 +136,7 @@ export function createAnalyzeHandler(
         ownership:result.ownership,
         technicals:result.technicals,
         social:result.social,
+        news:result.news,
         tradePlan:result.tradePlan,
       },200);
     }catch(error){
