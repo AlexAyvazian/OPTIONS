@@ -26,6 +26,10 @@ export interface TradePlanInput {
     liquidity: OptionsLiquidity;
     atmCall: NormalizedOptionContract | null;
     atmPut: NormalizedOptionContract | null;
+    bestCall?: NormalizedOptionContract | null;
+    bestPut?: NormalizedOptionContract | null;
+    bestCallScore?: number | null;
+    bestPutScore?: number | null;
   } | null;
   social: {
     highestSeverity: "none" | "low" | "medium" | "high";
@@ -52,6 +56,7 @@ export interface TradeContractPlan {
   maxLossPerContract: number;
   breakeven: number;
   selectionMethod: string;
+  selectionScore: number | null;
 }
 
 export interface PositionSizePlan {
@@ -178,9 +183,15 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
 
   const selected =
     direction === "bullish"
-      ? optionSource?.atmCall ?? null
+      ? optionSource?.bestCall ?? optionSource?.atmCall ?? null
       : direction === "bearish"
-        ? optionSource?.atmPut ?? null
+        ? optionSource?.bestPut ?? optionSource?.atmPut ?? null
+        : null;
+  const selectedScore =
+    direction === "bullish"
+      ? optionSource?.bestCallScore ?? null
+      : direction === "bearish"
+        ? optionSource?.bestPutScore ?? null
         : null;
 
   let contract: TradeContractPlan | null = null;
@@ -220,8 +231,20 @@ export function buildTradePlan(input: TradePlanInput): TradePlan {
         maxLossPerContract,
         breakeven: round(breakeven),
         selectionMethod:
-          "nearest-to-money contract from the fresh primary options chain",
+          selectedScore == null
+            ? "nearest-to-money fallback from the fresh primary options chain"
+            : "ranked directional contract using spread, delta, volume, open interest and moneyness",
+        selectionScore:selectedScore,
       };
+
+      if (selected.spreadPct != null && selected.spreadPct > 15) {
+        warnings.push("Selected contract spread exceeds 15%; execution quality is too poor.");
+        action = "reject";
+      }
+      if (selectedScore != null && selectedScore < 45) {
+        warnings.push("Best available directional contract has a low liquidity/fit score.");
+        action = "reject";
+      }
 
       if (
         input.referencePrice != null &&
