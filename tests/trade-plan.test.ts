@@ -39,6 +39,38 @@ describe("OptionGuard trade plan", () => {
     expect(result.expectedMove?.movePct).toBe(7.29);
   });
 
+
+  it("prefers the ranked executable contract over the merely closest ATM strike", () => {
+    const ranked = {
+      ...base.optionSource.atmCall!,
+      symbol: "NVDA261218C00135000",
+      strike: 135,
+      bid: 7.8,
+      ask: 8,
+      mid: 7.9,
+      spreadPct: 2.531646,
+      volume: 1000,
+      openInterest: 5000,
+      delta: 0.61,
+    };
+    const result = buildTradePlan({
+      ...base,
+      optionSource: {
+        ...base.optionSource,
+        bestCall: ranked,
+        bestPut: null,
+        bestCallScore: 88,
+        bestPutScore: null,
+      },
+    });
+    expect(result.contract).toMatchObject({
+      symbol: "NVDA261218C00135000",
+      strike: 135,
+      selectionScore: 88,
+    });
+    expect(result.contract?.selectionMethod).toMatch(/ranked/i);
+  });
+
   it("waits instead of chasing a fresh high-severity social catalyst", () => {
     const result = buildTradePlan({ ...base, social: { highestSeverity: "high" as const, newestAgeMinutes: 20 } });
     expect(result.action).toBe("wait");
