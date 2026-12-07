@@ -76,11 +76,8 @@ describe("buildEvidenceSnapshot free-first orchestration",()=>{
         {id:"1",authorHandle:"realDonaldTrump",timestamp:"2026-12-07T14:20:00Z",text:"Tariff announcement"},
       ])),
     };
-    const fmp={
-      getInsiderTrades:vi.fn(async()=>envelope("Financial Modeling Prep","insider-trades",[])),
-      getInsiderStatistics:vi.fn(async()=>envelope("Financial Modeling Prep","insider-statistics",[])),
-      getSenateTrades:vi.fn(async()=>envelope("Financial Modeling Prep","senate-trades",[])),
-      getHouseTrades:vi.fn(async()=>envelope("Financial Modeling Prep","house-trades",[])),
+    const bargoCongress={
+      getTrades:vi.fn(async()=>envelope("Bargo Congress","congress-trades",[])),
     };
     const fred={
       getObservations:vi.fn(async(seriesId:string)=>
@@ -90,7 +87,7 @@ describe("buildEvidenceSnapshot free-first orchestration",()=>{
 
     const result=await buildEvidenceSnapshot({
       symbol:"NVDA",
-      clients:{twelveData,finnhub,theNewsApi,currents,gdelt,truthSocial,fmp,fred},
+      clients:{twelveData,finnhub,theNewsApi,currents,gdelt,truthSocial,bargoCongress,fred},
       now:fixedNow,
     });
 
@@ -99,13 +96,13 @@ describe("buildEvidenceSnapshot free-first orchestration",()=>{
       "Twelve Data",
       "Finnhub","Finnhub","Finnhub",
       "The News API","Currents","GDELT","Truth Social",
-      "Financial Modeling Prep","Financial Modeling Prep",
-      "Financial Modeling Prep","Financial Modeling Prep",
+      "Bargo Congress",
       "FRED","FRED","FRED",
     ]);
     expect(twelveData.getTimeSeries).toHaveBeenCalledWith("NVDA",{interval:"5min",outputsize:100});
     expect(finnhub.getCompanyNews).toHaveBeenCalledWith("NVDA","2026-12-04","2026-12-07");
     expect(truthSocial.getPublicPosts).toHaveBeenCalledWith("realDonaldTrump",20);
+    expect(bargoCongress.getTrades).toHaveBeenCalledWith("NVDA",100);
     expect(fred.getObservations).toHaveBeenCalledTimes(3);
     expect(fred.getObservations).toHaveBeenCalledWith("DGS10",{limit:20,sortOrder:"desc"});
     expect(fred.getObservations).toHaveBeenCalledWith("VIXCLS",{limit:20,sortOrder:"desc"});
