@@ -5,7 +5,7 @@ const fixedNow=()=>new Date("2026-12-07T14:30:00Z");
 
 describe("MarketData.app options provider",()=>{
   it("uses read-only bearer authentication and normalizes expirations",async()=>{
-    const fetchImpl=vi.fn(async()=>new Response(JSON.stringify({
+    const fetchImpl=vi.fn(async(_input:string|URL|Request,_init?:RequestInit)=>new Response(JSON.stringify({
       s:"ok",expirations:["2026-12-18","2027-01-08"],updated:1796652000,
     }),{status:200}));
     const client=createMarketDataClient({token:"market-token",fetchImpl,now:fixedNow});
@@ -20,7 +20,7 @@ describe("MarketData.app options provider",()=>{
   });
 
   it("requests historical/free-plan option data and converts columnar chains to rows",async()=>{
-    const fetchImpl=vi.fn(async()=>new Response(JSON.stringify({
+    const fetchImpl=vi.fn(async(_input:string|URL|Request,_init?:RequestInit)=>new Response(JSON.stringify({
       s:"ok",
       optionSymbol:["NVDA270108C00140000","NVDA270108P00140000"],
       expiration:[1799366400,1799366400],
