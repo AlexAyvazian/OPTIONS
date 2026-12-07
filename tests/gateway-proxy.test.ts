@@ -17,7 +17,6 @@ describe("Render to Cloudflare gateway proxy",()=>{
         derived:{},options:{sources:[],crossSource:{sourceCount:0}},ownership:{},
         technicals:{trend:"unavailable"},social:{events:[],highestSeverity:"none",newestAgeMinutes:null},
         tradePlan:{symbol:"NVDA",action:"wait",direction:"neutral",reasons:[],warnings:[],missing:[]},
-        aiDecision:{status:"unconfigured",model:null,responseId:null,decision:null,error:null},
       }),{status:200,headers:{"content-type":"application/json"}});
     });
 
