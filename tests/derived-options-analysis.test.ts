@@ -14,31 +14,31 @@ const envelope = (
 });
 
 describe("deriveOptionsAnalysis", () => {
-  it("summarizes Tradier chain metrics without cross-provider double counting", () => {
+  it("summarizes MarketData.app chain metrics without cross-provider double counting", () => {
     const result = deriveOptionsAnalysis(
       [
-        envelope("Tradier", [
+        envelope("MarketData.app", [
           {
             symbol: "NVDA261218C00200000",
             option_type: "call",
             strike: 200,
-            expiration_date: "2026-12-18",
+            expiration: "2026-12-18",
             bid: 9.9,
             ask: 10.1,
             volume: 100,
             open_interest: 1000,
-            greeks: { delta: 0.52, gamma: 0.02, theta: -0.12, vega: 0.2, mid_iv: 0.3 },
+            delta: 0.52, gamma: 0.02, theta: -0.12, vega: 0.2, iv: 0.3,
           },
           {
             symbol: "NVDA261218P00200000",
             option_type: "put",
             strike: 200,
-            expiration_date: "2026-12-18",
+            expiration: "2026-12-18",
             bid: 9.8,
             ask: 10.2,
             volume: 80,
             open_interest: 1200,
-            greeks: { delta: -0.48, gamma: 0.02, theta: -0.11, vega: 0.19, mid_iv: 0.32 },
+            delta: -0.48, gamma: 0.02, theta: -0.11, vega: 0.19, iv: 0.32,
           },
         ]),
       ],
@@ -47,7 +47,7 @@ describe("deriveOptionsAnalysis", () => {
 
     expect(result.sources).toHaveLength(1);
     expect(result.sources[0]).toMatchObject({
-      source: "Tradier",
+      source: "MarketData.app",
       contractCount: 2,
       callCount: 1,
       putCount: 1,
@@ -129,7 +129,7 @@ describe("deriveOptionsAnalysis", () => {
             details: {
               ticker: "O:NVDA261218C00200000",
               contract_type: "call",
-              expiration_date: "2026-12-18",
+              expiration: "2026-12-18",
               strike_price: 200,
             },
             last_quote: { bid: 8.8, ask: 9.2 },
@@ -189,7 +189,7 @@ describe("deriveOptionsAnalysis", () => {
   it("computes cross-source medians from provider summaries rather than summed duplicated activity", () => {
     const result = deriveOptionsAnalysis(
       [
-        envelope("Tradier", [
+        envelope("MarketData.app", [
           { option_type: "call", strike: 100, bid: 4.9, ask: 5.1, volume: 100, open_interest: 1000 },
           { option_type: "put", strike: 100, bid: 4.9, ask: 5.1, volume: 50, open_interest: 500 },
         ]),
@@ -219,28 +219,28 @@ describe("deriveOptionsAnalysis", () => {
   it("ranks directional contracts by executable spread, delta, volume and open interest instead of blindly choosing ATM", () => {
     const result = deriveOptionsAnalysis(
       [
-        envelope("Tradier", [
+        envelope("MarketData.app", [
           {
             symbol: "NVDA261218C00200000",
             option_type: "call",
             strike: 200,
-            expiration_date: "2026-12-18",
+            expiration: "2026-12-18",
             bid: 4.55,
             ask: 5.45,
             volume: 8,
             open_interest: 40,
-            greeks: { delta: 0.50, mid_iv: 0.40 },
+            delta: 0.50, iv: 0.40,
           },
           {
             symbol: "NVDA261218C00195000",
             option_type: "call",
             strike: 195,
-            expiration_date: "2026-12-18",
+            expiration: "2026-12-18",
             bid: 7.85,
             ask: 8.10,
             volume: 850,
             open_interest: 4200,
-            greeks: { delta: 0.62, mid_iv: 0.39 },
+            delta: 0.62, iv: 0.39,
           },
         ]),
       ],
@@ -261,7 +261,7 @@ describe("deriveOptionsAnalysis", () => {
   it("ignores invalid quotes and returns unavailable metrics instead of manufacturing values", () => {
     const result = deriveOptionsAnalysis(
       [
-        envelope("Tradier", [
+        envelope("MarketData.app", [
           { option_type: "call", strike: 100, bid: 0, ask: 0, volume: 0, open_interest: 0 },
         ]),
       ],
