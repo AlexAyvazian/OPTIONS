@@ -26,11 +26,8 @@ interface GdeltEvidenceClient {
 interface TruthSocialEvidenceClient {
   getPublicPosts(handle:string,limit?:number):Promise<ProviderEnvelope<unknown>>;
 }
-interface FmpEvidenceClient {
-  getInsiderTrades(symbol:string,limit?:number):Promise<ProviderEnvelope<unknown>>;
-  getInsiderStatistics(symbol:string):Promise<ProviderEnvelope<unknown>>;
-  getSenateTrades(symbol:string,limit?:number):Promise<ProviderEnvelope<unknown>>;
-  getHouseTrades(symbol:string,limit?:number):Promise<ProviderEnvelope<unknown>>;
+interface BargoCongressEvidenceClient {
+  getTrades(symbol:string,limit?:number):Promise<ProviderEnvelope<unknown>>;
 }
 interface FredEvidenceClient {
   getObservations(seriesId:string,options?:{
@@ -52,7 +49,7 @@ export interface EvidenceSnapshotClients {
   currents?:CurrentsEvidenceClient;
   gdelt?:GdeltEvidenceClient;
   truthSocial?:TruthSocialEvidenceClient;
-  fmp?:FmpEvidenceClient;
+  bargoCongress?:BargoCongressEvidenceClient;
   fred?:FredEvidenceClient;
   sec?:SecEvidenceClient;
 }
@@ -279,12 +276,13 @@ export async function buildEvidenceSnapshot(
     }
   }
 
-  if(request.clients.fmp){
-    const client=request.clients.fmp;
-    tasks.push({source:"Financial Modeling Prep",operation:"insider-trades",run:()=>client.getInsiderTrades(symbol,100)});
-    tasks.push({source:"Financial Modeling Prep",operation:"insider-statistics",run:()=>client.getInsiderStatistics(symbol)});
-    tasks.push({source:"Financial Modeling Prep",operation:"senate-trades",run:()=>client.getSenateTrades(symbol,100)});
-    tasks.push({source:"Financial Modeling Prep",operation:"house-trades",run:()=>client.getHouseTrades(symbol,100)});
+  if(request.clients.bargoCongress){
+    const client=request.clients.bargoCongress;
+    tasks.push({
+      source:"Bargo Congress",
+      operation:"congress-trades",
+      run:()=>client.getTrades(symbol,100),
+    });
   }
 
   if(request.clients.fred){
