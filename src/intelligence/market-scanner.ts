@@ -29,7 +29,7 @@ export interface MarketScanFailure {
 
 export interface MarketScanResult {
   generatedAt:string;
-  source:"Twelve Data";
+  source:string;
   interval:"5min";
   methodology:string;
   items:MarketScanItem[];
@@ -39,17 +39,22 @@ export interface MarketScanResult {
   failures:MarketScanFailure[];
 }
 
-export interface TwelveDataScannerClient {
+export interface MarketScannerBarsClient {
   getTimeSeries(
     symbol:string,
-    options?:{interval?:string;outputsize?:number},
+    options?:{
+      interval?:string;
+      outputsize?:number;
+      assetType?:ScanAssetType;
+    },
   ):Promise<ProviderEnvelope<unknown>>;
 }
 
 export interface ScanMarketRequest {
   stocks:string[];
   futures:string[];
-  twelveData:TwelveDataScannerClient;
+  barsClient:MarketScannerBarsClient;
+  sourceName:string;
   now?:()=>Date;
 }
 
@@ -320,9 +325,10 @@ export async function scanMarket(request:ScanMarketRequest):Promise<MarketScanRe
   ];
 
   const settled=await inBatches(assets,4,async(asset)=>{
-    const envelope=await request.twelveData.getTimeSeries(asset.symbol,{
-      interval:"5min",
+    const envelope=await request.barsClient.getTimeSeries(asset.symbol,{
+      interval:"5m",
       outputsize:100,
+      assetType:asset.assetType,
     });
     const bars=barsFrom(envelope.data);
     if(bars.length<2) throw new Error("insufficient 5-minute bar data");
@@ -348,7 +354,7 @@ export async function scanMarket(request:ScanMarketRequest):Promise<MarketScanRe
 
   return {
     generatedAt:now().toISOString(),
-    source:"Twelve Data",
+    source:request.sourceName,
     interval:"5min",
     methodology:
       "Directional score derived from 5-minute EMA 9/21 alignment, VWAP, MACD histogram, RSI 14, lookback price change and relative volume. Score is a signal-strength index, not a probability or trade instruction.",
