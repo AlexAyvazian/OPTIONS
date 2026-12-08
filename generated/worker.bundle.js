@@ -3577,7 +3577,8 @@ function rowsFrom(raw, requestedSymbol, mappedSymbol, outputsize) {
   return rows3.slice(Math.max(0, rows3.length - outputsize));
 }
 function createYahooChartClient(options = {}) {
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const rawFetch = options.fetchImpl ?? fetch;
+  const fetchImpl = (input, init) => Reflect.apply(rawFetch, globalThis, [input, init]);
   const now = options.now ?? (() => /* @__PURE__ */ new Date());
   const bases = (options.baseUrls ?? BASE_URLS).map((value2) => value2.replace(/\/$/, ""));
   return {
