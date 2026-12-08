@@ -8,7 +8,7 @@ function rows(direction:"up"|"down"){
   return Array.from({length:100},(_,index)=>{
     const close=100+(direction==="up"?index:-index)*.15;
     return {
-      datetime:new Date(NOW.getTime()-index*5*60_000).toISOString(),
+      datetime:new Date(NOW.getTime()-(99-index)*5*60_000).toISOString(),
       open:String(close-.05),
       high:String(close+.2),
       low:String(close-.2),
