@@ -28,13 +28,13 @@ describe("OptionGuard Cloudflare evidence gateway",()=>{
     expect(unauthorized.status).toBe(401);
 
     const authorized=await worker.fetch(
-      new Request("https://worker.test/api/scan?scope=futures",{
+      new Request("https://worker.test/api/scan?scope=invalid",{
         headers:{"x-optionguard-gateway-secret":"shared-secret"},
       }),
       env,
     );
-    expect(authorized.status).toBe(503);
-    expect(await authorized.json()).toEqual({error:"Twelve Data is not configured"});
+    expect(authorized.status).toBe(400);
+    expect(await authorized.json()).toEqual({error:"scope must be all, stocks, or futures"});
   });
 
   it("protects the live monitor route with the same shared secret",async()=>{

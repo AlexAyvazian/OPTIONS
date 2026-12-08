@@ -38,7 +38,8 @@ describe("scanMarket",()=>{
     const result=await scanMarket({
       stocks:["NVDA","TSLA"],
       futures:["NQ","ES"],
-      twelveData:client,
+      barsClient:client,
+      sourceName:"Twelve Data",
       now:fixedNow,
     });
 
@@ -71,7 +72,8 @@ describe("scanMarket",()=>{
     const result=await scanMarket({
       stocks:["NVDA"],
       futures:["ES"],
-      twelveData:client,
+      barsClient:client,
+      sourceName:"Twelve Data",
       now:fixedNow,
     });
 

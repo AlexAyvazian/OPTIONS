@@ -52,10 +52,42 @@ describe("createScanHandler",()=>{
     expect(body.result.bearish.map((item:any)=>item.symbol)).toContain("ES");
   });
 
-  it("returns a configuration error instead of pretending a scan ran",async()=>{
-    const handler=createScanHandler({}, {now:fixedNow});
-    const response=await handler(new Request("https://optionguard.test/api/scan"));
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({error:"Twelve Data is not configured"});
+  it("falls back to keyless Yahoo Finance bars when Twelve Data is not configured",async()=>{
+    const fetchImpl=vi.fn(async(input:string|URL|Request)=>{
+      const url=new URL(String(input));
+      expect(url.hostname).toBe("query1.finance.yahoo.com");
+      expect(url.pathname).toContain("/v8/finance/chart/");
+      const encoded=url.pathname.split("/").pop()||"";
+      const symbol=decodeURIComponent(encoded);
+      const values=rows(symbol==="NQ=F"?"up":"down").slice().reverse();
+      return new Response(JSON.stringify({
+        chart:{
+          result:[{
+            meta:{symbol},
+            timestamp:values.map(row=>Math.floor(Date.parse(row.datetime)/1000)),
+            indicators:{quote:[{
+              open:values.map(row=>Number(row.open)),
+              high:values.map(row=>Number(row.high)),
+              low:values.map(row=>Number(row.low)),
+              close:values.map(row=>Number(row.close)),
+              volume:values.map(row=>Number(row.volume)),
+            }]},
+          }],
+          error:null,
+        },
+      }),{status:200});
+    });
+
+    const handler=createScanHandler({}, {fetchImpl,now:fixedNow});
+    const response=await handler(new Request(
+      "https://optionguard.test/api/scan?scope=futures&futures=NQ,ES",
+    ));
+
+    expect(response.status).toBe(200);
+    const body=await response.json();
+    expect(body.result.source).toContain("Yahoo Finance");
+    expect(body.result.items.map((item:any)=>item.symbol)).toEqual(
+      expect.arrayContaining(["NQ","ES"]),
+    );
   });
 });

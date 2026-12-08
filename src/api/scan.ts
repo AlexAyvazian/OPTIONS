@@ -4,6 +4,7 @@ import {
   type ProviderRuntimeOptions,
 } from "../config/provider-runtime.js";
 import { scanMarket } from "../intelligence/market-scanner.js";
+import { createYahooChartClient } from "../providers/yahoo-chart.js";
 
 export type ScanHandler=(request:Request)=>Promise<Response>;
 
@@ -49,9 +50,21 @@ export function createScanHandler(
     }
 
     const twelveData=runtime.clients.twelveData;
-    if(!twelveData){
-      return json({error:"Twelve Data is not configured"},503);
-    }
+    const yahooChart=createYahooChartClient({
+      fetchImpl:options.fetchImpl,
+      now,
+    });
+    const barsClient=twelveData
+      ?{
+          getTimeSeries:(symbol:string,query?:{
+            interval?:string;outputsize?:number;assetType?:"stock"|"future";
+          })=>twelveData.getTimeSeries(symbol,{
+            interval:query?.interval==="5m"?"5min":query?.interval,
+            outputsize:query?.outputsize,
+          }),
+        }
+      :yahooChart;
+    const sourceName=twelveData?"Twelve Data":"Yahoo Finance chart (unofficial)";
 
     const url=new URL(request.url);
     const scope=(url.searchParams.get("scope")||"all").trim().toLowerCase();
@@ -76,7 +89,13 @@ export function createScanHandler(
     }
 
     try{
-      const result=await scanMarket({stocks,futures,twelveData,now});
+      const result=await scanMarket({
+        stocks,
+        futures,
+        barsClient,
+        sourceName,
+        now,
+      });
       return json({
         request:{scope,stocks,futures},
         result,
