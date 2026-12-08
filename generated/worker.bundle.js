@@ -1789,7 +1789,7 @@ function deriveMarketAnalysis(evidence, options = {}) {
       direction = "neutral";
     }
   }
-  const rsi2 = latestAlphaVantageRsi(
+  const rsi3 = latestAlphaVantageRsi(
     evidence,
     rsiOversoldThreshold,
     rsiOverboughtThreshold
@@ -1814,7 +1814,7 @@ function deriveMarketAnalysis(evidence, options = {}) {
       sourceCount: targetPoints.length
     },
     technical: {
-      rsi: rsi2
+      rsi: rsi3
     },
     catalysts
   };
@@ -3270,8 +3270,329 @@ function createMonitorHandler(env, options = {}) {
   };
 }
 
+// src/intelligence/market-scanner.ts
+function numberOrNull4(value2) {
+  const n = typeof value2 === "number" ? value2 : typeof value2 === "string" && value2.trim() ? Number(value2) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+function normalizeSymbols(values) {
+  const seen = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const value2 of values) {
+    const symbol = value2.trim().toUpperCase();
+    if (!symbol || seen.has(symbol)) continue;
+    seen.add(symbol);
+    result.push(symbol);
+  }
+  return result;
+}
+function barsFrom(data) {
+  if (!Array.isArray(data)) return [];
+  return data.map((row) => {
+    if (!row || typeof row !== "object" || Array.isArray(row)) return null;
+    const item = row;
+    if (typeof item.timestamp !== "string" || !item.timestamp.trim()) return null;
+    const parsed = Date.parse(item.timestamp);
+    if (!Number.isFinite(parsed)) return null;
+    return {
+      timestamp: new Date(parsed).toISOString(),
+      open: numberOrNull4(item.open),
+      high: numberOrNull4(item.high),
+      low: numberOrNull4(item.low),
+      close: numberOrNull4(item.close),
+      volume: numberOrNull4(item.volume)
+    };
+  }).filter((row) => row != null).sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+}
+function emaSeries2(values, period) {
+  if (values.length === 0) return [];
+  const multiplier = 2 / (period + 1);
+  const result = [values[0]];
+  for (let i = 1; i < values.length; i += 1) {
+    result.push(values[i] * multiplier + result[i - 1] * (1 - multiplier));
+  }
+  return result;
+}
+function lastEma(values, period) {
+  if (values.length < period) return null;
+  const series = emaSeries2(values, period);
+  return series[series.length - 1] ?? null;
+}
+function rsi2(values, period = 14) {
+  if (values.length <= period) return null;
+  let gains = 0;
+  let losses = 0;
+  for (let i = values.length - period; i < values.length; i += 1) {
+    const change = values[i] - values[i - 1];
+    if (change >= 0) gains += change;
+    else losses -= change;
+  }
+  const averageGain = gains / period;
+  const averageLoss = losses / period;
+  if (averageLoss === 0) return averageGain === 0 ? 50 : 100;
+  const rs = averageGain / averageLoss;
+  return 100 - 100 / (1 + rs);
+}
+function macdHistogram(values) {
+  if (values.length < 35) return null;
+  const fast = emaSeries2(values, 12);
+  const slow = emaSeries2(values, 26);
+  const macd = values.map((_, index) => fast[index] - slow[index]);
+  const signal = emaSeries2(macd, 9);
+  const last = macd[macd.length - 1];
+  const lastSignal = signal[signal.length - 1];
+  return last == null || lastSignal == null ? null : last - lastSignal;
+}
+function round6(value2, digits = 2) {
+  if (value2 == null || !Number.isFinite(value2)) return null;
+  const scale = 10 ** digits;
+  return Math.round(value2 * scale) / scale;
+}
+function average(values) {
+  if (values.length === 0) return null;
+  return values.reduce((sum, value2) => sum + value2, 0) / values.length;
+}
+function classify(symbol, assetType, rawBars) {
+  const usable = rawBars.filter((bar) => bar.close != null);
+  const closes = usable.map((bar) => bar.close);
+  const latest = usable[usable.length - 1] ?? null;
+  const first = usable[0] ?? null;
+  const price = latest?.close ?? null;
+  const ema9 = lastEma(closes, 9);
+  const ema21 = lastEma(closes, 21);
+  const rsi14 = rsi2(closes, 14);
+  const macdHist = macdHistogram(closes);
+  let pv = 0;
+  let volume = 0;
+  for (const bar of usable) {
+    if (bar.volume == null || bar.volume <= 0 || bar.close == null) continue;
+    const typical = bar.high != null && bar.low != null ? (bar.high + bar.low + bar.close) / 3 : bar.close;
+    pv += typical * bar.volume;
+    volume += bar.volume;
+  }
+  const vwap = volume > 0 ? pv / volume : null;
+  const start = first?.close ?? null;
+  const changePct = price != null && start != null && start !== 0 ? (price - start) / start * 100 : null;
+  const volumes = usable.map((bar) => bar.volume).filter((value2) => value2 != null && value2 >= 0);
+  const latestVolume = volumes[volumes.length - 1] ?? null;
+  const baseline = average(volumes.slice(Math.max(0, volumes.length - 21), -1));
+  const relativeVolume = latestVolume != null && baseline != null && baseline > 0 ? latestVolume / baseline : null;
+  let score = 0;
+  const reasons = [];
+  if (price != null && ema9 != null && ema21 != null) {
+    if (price > ema9 && ema9 > ema21) {
+      score += 25;
+      reasons.push("Price is above EMA 9 with EMA 9 above EMA 21.");
+    } else if (price < ema9 && ema9 < ema21) {
+      score -= 25;
+      reasons.push("Price is below EMA 9 with EMA 9 below EMA 21.");
+    }
+  }
+  if (price != null && vwap != null) {
+    if (price > vwap) {
+      score += 15;
+      reasons.push("Price is trading above intraday VWAP.");
+    } else if (price < vwap) {
+      score -= 15;
+      reasons.push("Price is trading below intraday VWAP.");
+    }
+  }
+  if (macdHist != null) {
+    if (macdHist > 0) {
+      score += 15;
+      reasons.push("MACD histogram is positive.");
+    } else if (macdHist < 0) {
+      score -= 15;
+      reasons.push("MACD histogram is negative.");
+    }
+  }
+  if (rsi14 != null) {
+    if (rsi14 >= 55 && rsi14 <= 72) {
+      score += 15;
+      reasons.push("RSI 14 shows constructive bullish momentum.");
+    } else if (rsi14 >= 28 && rsi14 <= 45) {
+      score -= 15;
+      reasons.push("RSI 14 shows bearish momentum.");
+    } else if (rsi14 > 72) {
+      score += 5;
+      reasons.push("RSI 14 is strong but extended/overbought.");
+    } else if (rsi14 < 28) {
+      score -= 5;
+      reasons.push("RSI 14 is weak but extended/oversold.");
+    }
+  }
+  if (changePct != null) {
+    if (changePct >= 0.25) {
+      score += 15;
+      reasons.push("The 5-minute lookback move is positive.");
+    } else if (changePct <= -0.25) {
+      score -= 15;
+      reasons.push("The 5-minute lookback move is negative.");
+    } else if (changePct > 0) {
+      score += 5;
+    } else if (changePct < 0) {
+      score -= 5;
+    }
+  }
+  if (relativeVolume != null && relativeVolume >= 1.25 && changePct != null) {
+    if (changePct > 0) {
+      score += 10;
+      reasons.push("Latest volume is elevated while price is advancing.");
+    } else if (changePct < 0) {
+      score -= 10;
+      reasons.push("Latest volume is elevated while price is declining.");
+    }
+  }
+  score = Math.max(-100, Math.min(100, Math.round(score)));
+  const direction = score >= 25 ? "bullish" : score <= -25 ? "bearish" : "neutral";
+  if (reasons.length === 0) reasons.push("No decisive intraday technical alignment was detected.");
+  return {
+    symbol,
+    assetType,
+    direction,
+    score,
+    strength: Math.abs(score),
+    price: round6(price),
+    changePct: round6(changePct),
+    rsi14: round6(rsi14),
+    ema9: round6(ema9),
+    ema21: round6(ema21),
+    vwap: round6(vwap),
+    macdHistogram: round6(macdHist, 4),
+    relativeVolume: round6(relativeVolume),
+    latestTimestamp: latest?.timestamp ?? null,
+    reasons
+  };
+}
+async function inBatches(values, size, task) {
+  const results = [];
+  for (let index = 0; index < values.length; index += size) {
+    const batch = values.slice(index, index + size);
+    results.push(...await Promise.allSettled(batch.map(task)));
+  }
+  return results;
+}
+async function scanMarket(request) {
+  const now = request.now ?? (() => /* @__PURE__ */ new Date());
+  const assets = [
+    ...normalizeSymbols(request.stocks).map((symbol) => ({ symbol, assetType: "stock" })),
+    ...normalizeSymbols(request.futures).map((symbol) => ({ symbol, assetType: "future" }))
+  ];
+  const settled = await inBatches(assets, 4, async (asset) => {
+    const envelope = await request.twelveData.getTimeSeries(asset.symbol, {
+      interval: "5min",
+      outputsize: 100
+    });
+    const bars = barsFrom(envelope.data);
+    if (bars.length < 2) throw new Error("insufficient 5-minute bar data");
+    return classify(asset.symbol, asset.assetType, bars);
+  });
+  const items = [];
+  const failures = [];
+  settled.forEach((result, index) => {
+    const asset = assets[index];
+    if (result.status === "fulfilled") items.push(result.value);
+    else failures.push({
+      symbol: asset.symbol,
+      assetType: asset.assetType,
+      message: result.reason instanceof Error ? result.reason.message : String(result.reason)
+    });
+  });
+  items.sort((a, b) => b.strength - a.strength || a.symbol.localeCompare(b.symbol));
+  const bullish = items.filter((item) => item.direction === "bullish");
+  const bearish = items.filter((item) => item.direction === "bearish");
+  const neutral = items.filter((item) => item.direction === "neutral");
+  return {
+    generatedAt: now().toISOString(),
+    source: "Twelve Data",
+    interval: "5min",
+    methodology: "Directional score derived from 5-minute EMA 9/21 alignment, VWAP, MACD histogram, RSI 14, lookback price change and relative volume. Score is a signal-strength index, not a probability or trade instruction.",
+    items,
+    bullish,
+    bearish,
+    neutral,
+    failures
+  };
+}
+
+// src/api/scan.ts
+var DEFAULT_STOCKS = [
+  "SPY",
+  "QQQ",
+  "NVDA",
+  "TSLA",
+  "AMD",
+  "AAPL",
+  "AMZN",
+  "META",
+  "MSFT",
+  "PLTR"
+];
+var DEFAULT_FUTURES = ["ES", "NQ", "YM", "RTY", "CL", "GC", "SI", "ZN"];
+function json2(body, status) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    }
+  });
+}
+function csv(value2, fallback) {
+  const input = value2 == null || !value2.trim() ? fallback : value2.split(",");
+  const seen = /* @__PURE__ */ new Set();
+  const result = [];
+  for (const raw of input) {
+    const symbol = raw.trim().toUpperCase();
+    if (!symbol || seen.has(symbol)) continue;
+    if (!/^[A-Z0-9.=_-]{1,15}$/.test(symbol)) continue;
+    seen.add(symbol);
+    result.push(symbol);
+  }
+  return result;
+}
+function createScanHandler(env, options = {}) {
+  const runtime = createProviderRuntime(env, options);
+  const now = options.now ?? (() => /* @__PURE__ */ new Date());
+  return async (request) => {
+    if (request.method.toUpperCase() !== "GET") {
+      return json2({ error: "method not allowed" }, 405);
+    }
+    const twelveData = runtime.clients.twelveData;
+    if (!twelveData) {
+      return json2({ error: "Twelve Data is not configured" }, 503);
+    }
+    const url = new URL(request.url);
+    const scope = (url.searchParams.get("scope") || "all").trim().toLowerCase();
+    if (!["all", "stocks", "futures"].includes(scope)) {
+      return json2({ error: "scope must be all, stocks, or futures" }, 400);
+    }
+    const configuredStocks = csv(env.OPTIONGUARD_SCAN_STOCKS, DEFAULT_STOCKS);
+    const configuredFutures = csv(env.OPTIONGUARD_SCAN_FUTURES, DEFAULT_FUTURES);
+    const stocks = scope === "futures" ? [] : csv(url.searchParams.get("stocks"), configuredStocks).slice(0, 16);
+    const futures = scope === "stocks" ? [] : csv(url.searchParams.get("futures"), configuredFutures).slice(0, 10);
+    if (stocks.length + futures.length === 0) {
+      return json2({ error: "scanner universe is empty" }, 400);
+    }
+    if (stocks.length + futures.length > 24) {
+      return json2({ error: "scanner supports at most 24 symbols per request" }, 400);
+    }
+    try {
+      const result = await scanMarket({ stocks, futures, twelveData, now });
+      return json2({
+        request: { scope, stocks, futures },
+        result
+      }, 200);
+    } catch (error) {
+      return json2({
+        error: error instanceof Error ? error.message : "market scan failed"
+      }, 500);
+    }
+  };
+}
+
 // src/cloudflare/worker.ts
-function json2(body, status, headers = {}) {
+function json3(body, status, headers = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -3308,26 +3629,26 @@ var worker = {
     const url = new URL(request.url);
     const browserOrigin = allowedOrigin(request, env);
     if (request.method.toUpperCase() === "OPTIONS") {
-      if (!browserOrigin) return json2({ error: "origin not allowed" }, 403);
+      if (!browserOrigin) return json3({ error: "origin not allowed" }, 403);
       return new Response(null, { status: 204, headers: corsHeaders(browserOrigin) });
     }
     if (url.pathname === "/health") {
-      return withCors(json2({ status: "ok", service: "optionguard-gateway" }, 200), browserOrigin);
+      return withCors(json3({ status: "ok", service: "optionguard-gateway" }, 200), browserOrigin);
     }
-    if (url.pathname !== "/api/analyze" && url.pathname !== "/api/monitor") {
-      return withCors(json2({ error: "not found" }, 404), browserOrigin);
+    if (url.pathname !== "/api/analyze" && url.pathname !== "/api/monitor" && url.pathname !== "/api/scan") {
+      return withCors(json3({ error: "not found" }, 404), browserOrigin);
     }
     if (!browserOrigin) {
       const expected = env.OPTIONGUARD_GATEWAY_SECRET?.trim();
       if (!expected) {
-        return json2({ error: "gateway secret is not configured" }, 503);
+        return json3({ error: "gateway secret is not configured" }, 503);
       }
       const supplied = request.headers.get("x-optionguard-gateway-secret") || "";
       if (supplied !== expected) {
-        return json2({ error: "unauthorized" }, 401);
+        return json3({ error: "unauthorized" }, 401);
       }
     }
-    const handler = url.pathname === "/api/monitor" ? createMonitorHandler(env) : createAnalyzeHandler(env);
+    const handler = url.pathname === "/api/monitor" ? createMonitorHandler(env) : url.pathname === "/api/scan" ? createScanHandler(env) : createAnalyzeHandler(env);
     return withCors(await handler(request), browserOrigin);
   }
 };
