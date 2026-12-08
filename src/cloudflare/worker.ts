@@ -1,5 +1,6 @@
 import { createAnalyzeHandler } from "../api/analyze.js";
-import { createMonitorHandler } from "../api/monitor.js";\nimport { createScanHandler } from "../api/scan.js";
+import { createMonitorHandler } from "../api/monitor.js";
+import { createScanHandler } from "../api/scan.js";
 import type { Environment } from "../config/provider-runtime.js";
 
 type WorkerEnvironment=Environment & {
@@ -76,7 +77,9 @@ const worker={
     const handler=
       url.pathname==="/api/monitor"
         ?createMonitorHandler(env)
-        :createAnalyzeHandler(env);
+        :url.pathname==="/api/scan"
+          ?createScanHandler(env)
+          :createAnalyzeHandler(env);
     return withCors(await handler(request),browserOrigin);
   },
 };
