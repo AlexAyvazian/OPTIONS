@@ -30,7 +30,7 @@ export interface MarketScanFailure {
 export interface MarketScanResult {
   generatedAt:string;
   source:string;
-  interval:"5min";
+  interval:"5min"|"session"|"mixed";
   methodology:string;
   items:MarketScanItem[];
   bullish:MarketScanItem[];
@@ -302,6 +302,106 @@ function classify(
     latestTimestamp:latest?.timestamp??null,
     reasons,
   };
+}
+
+export interface DailyStockBar {
+  symbol:string;
+  timestamp:string;
+  open:number|null;
+  high:number|null;
+  low:number|null;
+  close:number|null;
+  volume:number|null;
+  vwap:number|null;
+}
+
+export function scanDailyStocks(rows:DailyStockBar[]):MarketScanItem[]{
+  return rows.map(row=>{
+    const open=row.open;
+    const close=row.close;
+    const high=row.high;
+    const low=row.low;
+    const vwap=row.vwap;
+    const changePct=
+      open!=null&&close!=null&&open!==0
+        ?((close-open)/open)*100
+        :null;
+    const rangePosition=
+      close!=null&&high!=null&&low!=null&&high>low
+        ?(close-low)/(high-low)
+        :null;
+
+    let score=0;
+    const reasons:string[]=[];
+
+    if(open!=null&&close!=null){
+      if(close>open){
+        score+=25;
+        reasons.push("Closed above the session open.");
+      }else if(close<open){
+        score-=25;
+        reasons.push("Closed below the session open.");
+      }
+    }
+
+    if(close!=null&&vwap!=null){
+      if(close>vwap){
+        score+=20;
+        reasons.push("Closed above session VWAP.");
+      }else if(close<vwap){
+        score-=20;
+        reasons.push("Closed below session VWAP.");
+      }
+    }
+
+    if(rangePosition!=null){
+      if(rangePosition>=0.7){
+        score+=20;
+        reasons.push("Closed in the upper part of the session range.");
+      }else if(rangePosition<=0.3){
+        score-=20;
+        reasons.push("Closed in the lower part of the session range.");
+      }
+    }
+
+    if(changePct!=null){
+      if(changePct>=1.5)score+=20;
+      else if(changePct>=0.5)score+=10;
+      else if(changePct<=-1.5)score-=20;
+      else if(changePct<=-0.5)score-=10;
+      if(Math.abs(changePct)>=0.5){
+        reasons.push(
+          "Session move was "+(changePct>0?"positive ":"negative ")+
+          Math.abs(changePct).toFixed(2)+"%.",
+        );
+      }
+    }
+
+    score=Math.max(-100,Math.min(100,Math.round(score)));
+    const direction:ScanDirection=
+      score>=25?"bullish":score<=-25?"bearish":"neutral";
+    if(reasons.length===0){
+      reasons.push("Latest available session did not show a decisive directional setup.");
+    }
+
+    return {
+      symbol:row.symbol,
+      assetType:"stock" as const,
+      direction,
+      score,
+      strength:Math.abs(score),
+      price:round(close),
+      changePct:round(changePct),
+      rsi14:null,
+      ema9:null,
+      ema21:null,
+      vwap:round(vwap),
+      macdHistogram:null,
+      relativeVolume:null,
+      latestTimestamp:row.timestamp,
+      reasons,
+    };
+  }).sort((a,b)=>b.strength-a.strength||a.symbol.localeCompare(b.symbol));
 }
 
 async function inBatches<T,R>(
