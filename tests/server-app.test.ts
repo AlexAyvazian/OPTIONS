@@ -69,7 +69,8 @@ describe("createAppRequestHandler",()=>{
     expect(script).toContain("saveJournalEntry");
     expect(script).toContain("optionguard-journal-v1");
     expect(script).toContain("/api/monitor");
-    expect(()=>new Function(script)).not.toThrow();\n    expect(script).toContain("startLiveMonitor");
+    expect(()=>new Function(script)).not.toThrow();
+    expect(script).toContain("startLiveMonitor");
     expect(script).toContain("stopLiveMonitor");
     expect(script).toContain("profile");
     expect(script).not.toContain("renderAiDecision");
