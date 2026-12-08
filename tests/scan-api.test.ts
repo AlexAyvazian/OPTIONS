@@ -89,6 +89,11 @@ describe("createScanHandler",()=>{
     expect(body.result.items.map((item:any)=>item.symbol)).toEqual(
       expect.arrayContaining(["NQ","ES"]),
     );
+    expect(body.providerStatus).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({name:"Yahoo Finance chart",configured:true}),
+      ]),
+    );
   });
   it("falls back when Massive bars are too stale for an intraday scanner",async()=>{
     const calls:string[]=[];
