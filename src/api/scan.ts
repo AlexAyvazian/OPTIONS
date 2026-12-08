@@ -1,0 +1,90 @@
+import {
+  createProviderRuntime,
+  type Environment,
+  type ProviderRuntimeOptions,
+} from "../config/provider-runtime.js";
+import { scanMarket } from "../intelligence/market-scanner.js";
+
+export type ScanHandler=(request:Request)=>Promise<Response>;
+
+const DEFAULT_STOCKS=[
+  "SPY","QQQ","NVDA","TSLA","AMD","AAPL","AMZN","META","MSFT","PLTR",
+];
+const DEFAULT_FUTURES=["ES","NQ","YM","RTY","CL","GC","SI","ZN"];
+
+function json(body:unknown,status:number):Response{
+  return new Response(JSON.stringify(body),{
+    status,
+    headers:{
+      "content-type":"application/json; charset=utf-8",
+      "cache-control":"no-store",
+    },
+  });
+}
+
+function csv(value:string|null|undefined,fallback:string[]):string[]{
+  const input=value==null||!value.trim()?fallback:value.split(",");
+  const seen=new Set<string>();
+  const result:string[]=[];
+  for(const raw of input){
+    const symbol=raw.trim().toUpperCase();
+    if(!symbol||seen.has(symbol)) continue;
+    if(!/^[A-Z0-9.=_-]{1,15}$/.test(symbol)) continue;
+    seen.add(symbol);
+    result.push(symbol);
+  }
+  return result;
+}
+
+export function createScanHandler(
+  env:Environment,
+  options:ProviderRuntimeOptions={},
+):ScanHandler{
+  const runtime=createProviderRuntime(env,options);
+  const now=options.now??(()=>new Date());
+
+  return async(request)=>{
+    if(request.method.toUpperCase()!=="GET"){
+      return json({error:"method not allowed"},405);
+    }
+
+    const twelveData=runtime.clients.twelveData;
+    if(!twelveData){
+      return json({error:"Twelve Data is not configured"},503);
+    }
+
+    const url=new URL(request.url);
+    const scope=(url.searchParams.get("scope")||"all").trim().toLowerCase();
+    if(!["all","stocks","futures"].includes(scope)){
+      return json({error:"scope must be all, stocks, or futures"},400);
+    }
+
+    const configuredStocks=csv(env.OPTIONGUARD_SCAN_STOCKS,DEFAULT_STOCKS);
+    const configuredFutures=csv(env.OPTIONGUARD_SCAN_FUTURES,DEFAULT_FUTURES);
+    const stocks=scope==="futures"
+      ?[]
+      :csv(url.searchParams.get("stocks"),configuredStocks).slice(0,16);
+    const futures=scope==="stocks"
+      ?[]
+      :csv(url.searchParams.get("futures"),configuredFutures).slice(0,10);
+
+    if(stocks.length+futures.length===0){
+      return json({error:"scanner universe is empty"},400);
+    }
+    if(stocks.length+futures.length>24){
+      return json({error:"scanner supports at most 24 symbols per request"},400);
+    }
+
+    try{
+      const result=await scanMarket({stocks,futures,twelveData,now});
+      return json({
+        request:{scope,stocks,futures},
+        result,
+      },200);
+    }catch(error){
+      return json({
+        error:error instanceof Error?error.message:"market scan failed",
+      },500);
+    }
+  };
+}
