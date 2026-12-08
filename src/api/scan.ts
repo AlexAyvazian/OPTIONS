@@ -38,6 +38,35 @@ function csv(value:string|null|undefined,fallback:string[]):string[]{
   return result;
 }
 
+function latestBarTime(value:unknown):number|null{
+  if(!Array.isArray(value)) return null;
+  let latest:number|null=null;
+  for(const row of value){
+    if(!row||typeof row!=="object"||Array.isArray(row)) continue;
+    const timestamp=(row as Record<string,unknown>).timestamp;
+    if(typeof timestamp!=="string") continue;
+    const parsed=Date.parse(timestamp);
+    if(!Number.isFinite(parsed)) continue;
+    latest=latest==null?parsed:Math.max(latest,parsed);
+  }
+  return latest;
+}
+
+function requireIntradayFreshness(
+  source:string,
+  envelope:{data:unknown},
+  current:Date,
+):void{
+  const latest=latestBarTime(envelope.data);
+  if(latest==null) throw new Error(source+" returned no timestamped bars");
+  const ageMs=Math.max(0,current.getTime()-latest);
+  const maxAgeMs=90*60_000;
+  if(ageMs>maxAgeMs){
+    const ageMinutes=Math.round(ageMs/60_000);
+    throw new Error(source+" bars are "+ageMinutes+" minutes old; intraday scanner requires <= 90 minutes");
+  }
+}
+
 export function createScanHandler(
   env:Environment,
   options:ProviderRuntimeOptions={},
@@ -85,7 +114,9 @@ export function createScanHandler(
 
         if(massiveScanner){
           try{
-            return await massiveScanner.getTimeSeries(symbol,query);
+            const envelope=await massiveScanner.getTimeSeries(symbol,query);
+            requireIntradayFreshness("Massive",envelope,now());
+            return envelope;
           }catch(error){
             failures.push("Massive: "+(error instanceof Error?error.message:String(error)));
           }
