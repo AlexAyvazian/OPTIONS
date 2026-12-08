@@ -3479,9 +3479,10 @@ async function scanMarket(request) {
     ...normalizeSymbols(request.futures).map((symbol) => ({ symbol, assetType: "future" }))
   ];
   const settled = await inBatches(assets, 4, async (asset) => {
-    const envelope = await request.twelveData.getTimeSeries(asset.symbol, {
-      interval: "5min",
-      outputsize: 100
+    const envelope = await request.barsClient.getTimeSeries(asset.symbol, {
+      interval: "5m",
+      outputsize: 100,
+      assetType: asset.assetType
     });
     const bars = barsFrom(envelope.data);
     if (bars.length < 2) throw new Error("insufficient 5-minute bar data");
@@ -3504,7 +3505,7 @@ async function scanMarket(request) {
   const neutral = items.filter((item) => item.direction === "neutral");
   return {
     generatedAt: now().toISOString(),
-    source: "Twelve Data",
+    source: request.sourceName,
     interval: "5min",
     methodology: "Directional score derived from 5-minute EMA 9/21 alignment, VWAP, MACD histogram, RSI 14, lookback price change and relative volume. Score is a signal-strength index, not a probability or trade instruction.",
     items,
@@ -3512,6 +3513,121 @@ async function scanMarket(request) {
     bearish,
     neutral,
     failures
+  };
+}
+
+// src/providers/yahoo-chart.ts
+var SOURCE11 = "Yahoo Finance chart (unofficial)";
+var BASE_URLS = [
+  "https://query1.finance.yahoo.com",
+  "https://query2.finance.yahoo.com"
+];
+var FUTURES_SYMBOLS = {
+  ES: "ES=F",
+  NQ: "NQ=F",
+  YM: "YM=F",
+  RTY: "RTY=F",
+  CL: "CL=F",
+  GC: "GC=F",
+  SI: "SI=F",
+  ZN: "ZN=F"
+};
+function required9(name, value2) {
+  const clean = value2.trim();
+  if (!clean) throw new Error(name + " is required");
+  return clean;
+}
+function numberOrNull5(value2) {
+  const numeric = typeof value2 === "number" ? value2 : typeof value2 === "string" && value2.trim() ? Number(value2) : NaN;
+  return Number.isFinite(numeric) ? numeric : null;
+}
+function providerSymbol(symbol, assetType) {
+  if (assetType !== "future") return symbol;
+  if (symbol.includes("=")) return symbol;
+  return FUTURES_SYMBOLS[symbol] ?? symbol + "=F";
+}
+function rowsFrom(raw, requestedSymbol, mappedSymbol, outputsize) {
+  const result = Array.isArray(raw?.chart?.result) ? raw.chart.result[0] : null;
+  if (!result || typeof result !== "object") return [];
+  const timestamps = Array.isArray(result.timestamp) ? result.timestamp : [];
+  const quote = Array.isArray(result?.indicators?.quote) ? result.indicators.quote[0] : null;
+  if (!quote || typeof quote !== "object") return [];
+  const opens = Array.isArray(quote.open) ? quote.open : [];
+  const highs = Array.isArray(quote.high) ? quote.high : [];
+  const lows = Array.isArray(quote.low) ? quote.low : [];
+  const closes = Array.isArray(quote.close) ? quote.close : [];
+  const volumes = Array.isArray(quote.volume) ? quote.volume : [];
+  const rows3 = [];
+  for (let index = 0; index < timestamps.length; index += 1) {
+    const seconds = numberOrNull5(timestamps[index]);
+    const close = numberOrNull5(closes[index]);
+    if (seconds == null || seconds <= 0 || close == null) continue;
+    rows3.push({
+      symbol: requestedSymbol,
+      providerSymbol: mappedSymbol,
+      timestamp: new Date(seconds * 1e3).toISOString(),
+      open: numberOrNull5(opens[index]),
+      high: numberOrNull5(highs[index]),
+      low: numberOrNull5(lows[index]),
+      close,
+      volume: numberOrNull5(volumes[index])
+    });
+  }
+  rows3.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+  return rows3.slice(Math.max(0, rows3.length - outputsize));
+}
+function createYahooChartClient(options = {}) {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const now = options.now ?? (() => /* @__PURE__ */ new Date());
+  const bases = (options.baseUrls ?? BASE_URLS).map((value2) => value2.replace(/\/$/, ""));
+  return {
+    async getTimeSeries(inputSymbol, requestOptions = {}) {
+      const symbol = required9("Symbol", inputSymbol).toUpperCase();
+      const assetType = requestOptions.assetType ?? "stock";
+      const mapped = providerSymbol(symbol, assetType);
+      const interval = requestOptions.interval?.trim() || "5m";
+      const outputsize = Math.max(
+        30,
+        Math.min(500, Math.trunc(requestOptions.outputsize ?? 100))
+      );
+      let lastError = null;
+      for (const baseUrl of bases) {
+        const url = new URL(
+          baseUrl + "/v8/finance/chart/" + encodeURIComponent(mapped)
+        );
+        url.searchParams.set("range", "1d");
+        url.searchParams.set("interval", interval);
+        url.searchParams.set("includePrePost", "true");
+        url.searchParams.set("events", "history");
+        try {
+          const raw = await requestJson({
+            source: SOURCE11,
+            url,
+            fetchImpl,
+            init: { method: "GET", headers: { Accept: "application/json" } }
+          });
+          const chartError = raw?.chart?.error;
+          if (chartError) {
+            const description = typeof chartError.description === "string" ? chartError.description : "Yahoo Finance chart error";
+            throw new Error(SOURCE11 + ": " + description);
+          }
+          const data = rowsFrom(raw, symbol, mapped, outputsize);
+          if (data.length === 0) {
+            throw new Error(SOURCE11 + ": no usable 5-minute bars for " + symbol);
+          }
+          return {
+            source: SOURCE11,
+            category: "market-bars",
+            retrievedAt: now().toISOString(),
+            data,
+            raw
+          };
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      throw lastError instanceof Error ? lastError : new Error(SOURCE11 + " request failed");
+    }
   };
 }
 
@@ -3559,9 +3675,17 @@ function createScanHandler(env, options = {}) {
       return json2({ error: "method not allowed" }, 405);
     }
     const twelveData = runtime.clients.twelveData;
-    if (!twelveData) {
-      return json2({ error: "Twelve Data is not configured" }, 503);
-    }
+    const yahooChart = createYahooChartClient({
+      fetchImpl: options.fetchImpl,
+      now
+    });
+    const barsClient = twelveData ? {
+      getTimeSeries: (symbol, query) => twelveData.getTimeSeries(symbol, {
+        interval: query?.interval === "5m" ? "5min" : query?.interval,
+        outputsize: query?.outputsize
+      })
+    } : yahooChart;
+    const sourceName = twelveData ? "Twelve Data" : "Yahoo Finance chart (unofficial)";
     const url = new URL(request.url);
     const scope = (url.searchParams.get("scope") || "all").trim().toLowerCase();
     if (!["all", "stocks", "futures"].includes(scope)) {
@@ -3578,7 +3702,13 @@ function createScanHandler(env, options = {}) {
       return json2({ error: "scanner supports at most 24 symbols per request" }, 400);
     }
     try {
-      const result = await scanMarket({ stocks, futures, twelveData, now });
+      const result = await scanMarket({
+        stocks,
+        futures,
+        barsClient,
+        sourceName,
+        now
+      });
       return json2({
         request: { scope, stocks, futures },
         result
