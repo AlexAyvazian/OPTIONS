@@ -12,6 +12,9 @@ describe("createAppRequestHandler",()=>{
     const html=await response.text();
     expect(html).toContain("Options Insight Command Center");
     expect(html).toContain('id="analysis-form"');
+    expect(html).toContain('id="market-scanner"');
+    expect(html).toContain('data-scope="stocks"');
+    expect(html).toContain('data-scope="futures"');
     expect(html).toContain('id="trade-decision"');
     expect(html).toContain('id="decision-action"');
     expect(html).toContain('id="decision-contract"');
@@ -46,6 +49,9 @@ describe("createAppRequestHandler",()=>{
     expect(jsResponse.headers.get("content-type")).toContain("text/javascript");
     const script=await jsResponse.text();
     expect(script).toContain("/api/analyze");
+    expect(script).toContain("/api/scan");
+    expect(script).toContain("renderScanner");
+    expect(script).toContain("runScanner");
     expect(script).toContain("renderRawEvidence");
     expect(script).toContain("renderTradePlan");
     expect(script).toContain("renderSocial");
@@ -77,6 +83,13 @@ describe("createAppRequestHandler",()=>{
     expect(body.request).toEqual({symbol:"SPY",accountSize:50000,riskPct:1});
     expect(body.analysis.synthesis.bias).toBe("neutral");
     expect(body.tradePlan.action).toBe("wait");
+  });
+
+  it("delegates /api/scan and reports missing scanner data configuration",async()=>{
+    const handler=createAppRequestHandler({}, {now:fixedNow});
+    const response=await handler(new Request("https://optionguard.test/api/scan?scope=futures"));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({error:"Twelve Data is not configured"});
   });
 
   it("returns JSON 404 for unknown routes",async()=>{
