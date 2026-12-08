@@ -3465,12 +3465,12 @@ function classify(symbol, assetType, rawBars) {
   };
 }
 async function inBatches(values, size, task) {
-  const results = [];
+  const results2 = [];
   for (let index = 0; index < values.length; index += size) {
     const batch = values.slice(index, index + size);
-    results.push(...await Promise.allSettled(batch.map(task)));
+    results2.push(...await Promise.allSettled(batch.map(task)));
   }
-  return results;
+  return results2;
 }
 async function scanMarket(request) {
   const now = request.now ?? (() => /* @__PURE__ */ new Date());
@@ -3632,6 +3632,192 @@ function createYahooChartClient(options = {}) {
   };
 }
 
+// src/providers/massive-scanner.ts
+var SOURCE12 = "Massive";
+var DEFAULT_BASE_URL9 = "https://api.massive.com";
+function cleanKeys(values) {
+  return Array.from(new Set(values.map((value2) => value2.trim()).filter(Boolean)));
+}
+function required10(name, value2) {
+  const clean = value2.trim();
+  if (!clean) throw new Error(name + " is required");
+  return clean;
+}
+function numberOrNull6(value2) {
+  const n = typeof value2 === "number" ? value2 : typeof value2 === "string" && value2.trim() ? Number(value2) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+function isoFromMillis(value2) {
+  const n = numberOrNull6(value2);
+  if (n == null || n <= 0) return null;
+  const date = new Date(n);
+  return Number.isFinite(date.getTime()) ? date.toISOString() : null;
+}
+function isoFromNanos(value2) {
+  const n = numberOrNull6(value2);
+  if (n == null || n <= 0) return null;
+  return isoFromMillis(n / 1e6);
+}
+function ymd(date) {
+  return date.toISOString().slice(0, 10);
+}
+function minusDays(date, days) {
+  return new Date(date.getTime() - days * 864e5);
+}
+function results(value2) {
+  return Array.isArray(value2) ? value2.filter((item) => Boolean(item) && typeof item === "object" && !Array.isArray(item)) : [];
+}
+function normalizeStockBars(symbol, raw, outputsize) {
+  const bars = results(raw?.results).map((row) => {
+    const timestamp2 = isoFromMillis(row.t);
+    const close = numberOrNull6(row.c);
+    if (!timestamp2 || close == null) return null;
+    return {
+      symbol,
+      providerSymbol: symbol,
+      timestamp: timestamp2,
+      open: numberOrNull6(row.o),
+      high: numberOrNull6(row.h),
+      low: numberOrNull6(row.l),
+      close,
+      volume: numberOrNull6(row.v)
+    };
+  }).filter((row) => row != null);
+  bars.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+  return bars.slice(Math.max(0, bars.length - outputsize));
+}
+function normalizeFutureBars(symbol, providerSymbol2, raw, outputsize) {
+  const bars = results(raw?.results).map((row) => {
+    const timestamp2 = isoFromNanos(row.window_start);
+    const close = numberOrNull6(row.close);
+    if (!timestamp2 || close == null) return null;
+    return {
+      symbol,
+      providerSymbol: providerSymbol2,
+      timestamp: timestamp2,
+      open: numberOrNull6(row.open),
+      high: numberOrNull6(row.high),
+      low: numberOrNull6(row.low),
+      close,
+      volume: numberOrNull6(row.volume)
+    };
+  }).filter((row) => row != null);
+  bars.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+  return bars.slice(Math.max(0, bars.length - outputsize));
+}
+function createMassiveScannerClient(options) {
+  const keys = cleanKeys(options.apiKeys);
+  if (keys.length === 0) throw new Error("At least one Massive API key is required");
+  const rawFetch = options.fetchImpl ?? fetch;
+  const fetchImpl = (input, init) => Reflect.apply(rawFetch, globalThis, [input, init]);
+  const now = options.now ?? (() => /* @__PURE__ */ new Date());
+  const baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL9).replace(/\/$/, "");
+  let keyCursor = 0;
+  const contractCache = /* @__PURE__ */ new Map();
+  function nextKey() {
+    const key = keys[keyCursor % keys.length];
+    keyCursor = (keyCursor + 1) % keys.length;
+    return key;
+  }
+  async function getJson(url) {
+    let lastError = null;
+    const attempted = /* @__PURE__ */ new Set();
+    while (attempted.size < keys.length) {
+      const key = nextKey();
+      if (attempted.has(key)) continue;
+      attempted.add(key);
+      try {
+        return await requestJson({
+          source: SOURCE12,
+          url,
+          fetchImpl,
+          init: {
+            method: "GET",
+            headers: {
+              Accept: "application/json",
+              Authorization: "Bearer " + key
+            }
+          }
+        });
+      } catch (error) {
+        lastError = error;
+        const retryable = error instanceof ProviderHttpError && [401, 403, 429].includes(error.status);
+        if (!retryable) throw error;
+      }
+    }
+    throw lastError instanceof Error ? lastError : new Error("Massive request failed");
+  }
+  async function resolveFutureContract(productCode) {
+    const today = ymd(now());
+    const cacheKey = today + ":" + productCode;
+    const cached = contractCache.get(cacheKey);
+    if (cached) return cached;
+    const url = new URL(baseUrl + "/futures/v1/contracts");
+    url.searchParams.set("product_code", productCode);
+    url.searchParams.set("date", today);
+    url.searchParams.set("active", "true");
+    url.searchParams.set("type", "single");
+    url.searchParams.set("limit", "100");
+    url.searchParams.set("sort", "last_trade_date.asc");
+    url.searchParams.set("fields", "ticker,days_to_maturity,last_trade_date,type");
+    const raw = await getJson(url);
+    const candidates = results(raw?.results).map((row) => ({
+      ticker: typeof row.ticker === "string" ? row.ticker.trim().toUpperCase() : "",
+      days: numberOrNull6(row.days_to_maturity)
+    })).filter(
+      (item) => item.ticker.startsWith(productCode) && !item.ticker.includes("-") && item.days != null && item.days >= 0
+    ).sort((a, b) => (a.days ?? Number.MAX_SAFE_INTEGER) - (b.days ?? Number.MAX_SAFE_INTEGER));
+    const preferred = candidates.find((item) => (item.days ?? 0) > 2) ?? candidates[0];
+    if (!preferred?.ticker) {
+      throw new Error("Massive returned no active single contract for " + productCode);
+    }
+    contractCache.set(cacheKey, preferred.ticker);
+    return preferred.ticker;
+  }
+  return {
+    async getTimeSeries(inputSymbol, requestOptions = {}) {
+      const symbol = required10("Symbol", inputSymbol).toUpperCase();
+      const assetType = requestOptions.assetType ?? "stock";
+      const outputsize = Math.max(2, Math.min(500, Math.trunc(requestOptions.outputsize ?? 100)));
+      if (assetType === "future") {
+        const contract = await resolveFutureContract(symbol);
+        const url2 = new URL(baseUrl + "/futures/v1/aggs/" + encodeURIComponent(contract));
+        url2.searchParams.set("resolution", "5min");
+        url2.searchParams.set("limit", String(outputsize));
+        url2.searchParams.set("sort", "window_start.desc");
+        const raw2 = await getJson(url2);
+        const data2 = normalizeFutureBars(symbol, contract, raw2, outputsize);
+        if (data2.length < 2) throw new Error("Massive returned insufficient futures bars for " + symbol);
+        return {
+          source: SOURCE12,
+          category: "market-bars",
+          retrievedAt: now().toISOString(),
+          data: data2,
+          raw: raw2
+        };
+      }
+      const end = now();
+      const start = minusDays(end, 4);
+      const url = new URL(
+        baseUrl + "/v2/aggs/ticker/" + encodeURIComponent(symbol) + "/range/5/minute/" + ymd(start) + "/" + ymd(end)
+      );
+      url.searchParams.set("adjusted", "true");
+      url.searchParams.set("sort", "desc");
+      url.searchParams.set("limit", String(outputsize));
+      const raw = await getJson(url);
+      const data = normalizeStockBars(symbol, raw, outputsize);
+      if (data.length < 2) throw new Error("Massive returned insufficient stock bars for " + symbol);
+      return {
+        source: SOURCE12,
+        category: "market-bars",
+        retrievedAt: now().toISOString(),
+        data,
+        raw
+      };
+    }
+  };
+}
+
 // src/api/scan.ts
 var DEFAULT_STOCKS = [
   "SPY",
@@ -3671,6 +3857,18 @@ function csv(value2, fallback) {
 function createScanHandler(env, options = {}) {
   const runtime = createProviderRuntime(env, options);
   const now = options.now ?? (() => /* @__PURE__ */ new Date());
+  const massiveKeys = Object.entries(env).filter(([name, value2]) => /^MASSIVE_API_KEY(?:_\d+)?$/.test(name) && Boolean(value2?.trim())).sort(([a], [b]) => {
+    if (a === "MASSIVE_API_KEY") return -1;
+    if (b === "MASSIVE_API_KEY") return 1;
+    const ai = Number(a.match(/_(\d+)$/)?.[1] ?? 0);
+    const bi = Number(b.match(/_(\d+)$/)?.[1] ?? 0);
+    return ai - bi;
+  }).map(([, value2]) => value2.trim());
+  const massiveScanner = massiveKeys.length ? createMassiveScannerClient({
+    apiKeys: massiveKeys,
+    fetchImpl: options.fetchImpl,
+    now
+  }) : null;
   return async (request) => {
     if (request.method.toUpperCase() !== "GET") {
       return json2({ error: "method not allowed" }, 405);
@@ -3680,13 +3878,35 @@ function createScanHandler(env, options = {}) {
       fetchImpl: options.fetchImpl,
       now
     });
-    const barsClient = twelveData ? {
-      getTimeSeries: (symbol, query) => twelveData.getTimeSeries(symbol, {
-        interval: query?.interval === "5m" ? "5min" : query?.interval,
-        outputsize: query?.outputsize
-      })
-    } : yahooChart;
-    const sourceName = twelveData ? "Twelve Data" : "Yahoo Finance chart (unofficial)";
+    const barsClient = {
+      async getTimeSeries(symbol, query) {
+        const failures = [];
+        if (massiveScanner) {
+          try {
+            return await massiveScanner.getTimeSeries(symbol, query);
+          } catch (error) {
+            failures.push("Massive: " + (error instanceof Error ? error.message : String(error)));
+          }
+        }
+        if (twelveData) {
+          try {
+            return await twelveData.getTimeSeries(symbol, {
+              interval: query?.interval === "5m" ? "5min" : query?.interval,
+              outputsize: query?.outputsize
+            });
+          } catch (error) {
+            failures.push("Twelve Data: " + (error instanceof Error ? error.message : String(error)));
+          }
+        }
+        try {
+          return await yahooChart.getTimeSeries(symbol, query);
+        } catch (error) {
+          failures.push("Yahoo Finance: " + (error instanceof Error ? error.message : String(error)));
+          throw new Error(failures.join(" | "));
+        }
+      }
+    };
+    const sourceName = massiveScanner ? "Massive primary; Twelve Data/Yahoo fallback" : twelveData ? "Twelve Data primary; Yahoo fallback" : "Yahoo Finance chart (unofficial)";
     const url = new URL(request.url);
     const scope = (url.searchParams.get("scope") || "all").trim().toLowerCase();
     if (!["all", "stocks", "futures"].includes(scope)) {
