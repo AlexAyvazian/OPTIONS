@@ -58,6 +58,9 @@ describe("createAppRequestHandler",()=>{
     expect(script).toContain("/api/scan");
     expect(script).toContain("renderScanner");
     expect(script).toContain("runScanner");
+    expect(script).toContain("loadDashboard");
+    expect(script).toContain("setInterval");
+    expect(script).toContain("300000");
     expect(script).toContain("renderRawEvidence");
     expect(script).toContain("renderTradePlan");
     expect(script).toContain("renderSocial");
