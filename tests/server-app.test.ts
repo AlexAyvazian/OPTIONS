@@ -85,11 +85,11 @@ describe("createAppRequestHandler",()=>{
     expect(body.tradePlan.action).toBe("wait");
   });
 
-  it("delegates /api/scan and reports missing scanner data configuration",async()=>{
+  it("delegates /api/scan to the scanner route",async()=>{
     const handler=createAppRequestHandler({}, {now:fixedNow});
-    const response=await handler(new Request("https://optionguard.test/api/scan?scope=futures"));
-    expect(response.status).toBe(503);
-    expect(await response.json()).toEqual({error:"Twelve Data is not configured"});
+    const response=await handler(new Request("https://optionguard.test/api/scan?scope=invalid"));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({error:"scope must be all, stocks, or futures"});
   });
 
   it("returns JSON 404 for unknown routes",async()=>{
