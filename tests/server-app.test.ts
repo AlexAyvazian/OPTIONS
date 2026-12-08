@@ -13,6 +13,11 @@ describe("createAppRequestHandler",()=>{
     expect(html).toContain("Options Insight Command Center");
     expect(html).toContain('id="analysis-form"');
     expect(html).toContain('id="market-scanner"');
+    expect(html).toContain('id="market-pulse"');
+    expect(html).toContain('id="world-clocks"');
+    expect(html).toContain('id="social-spiderweb"');
+    expect(html).toContain('id="government-spiderweb"');
+    expect(html).toContain("twitter-timeline");
     expect(html).toContain('data-scope="stocks"');
     expect(html).toContain('data-scope="futures"');
     expect(html).toContain('id="trade-decision"');
@@ -56,6 +61,9 @@ describe("createAppRequestHandler",()=>{
     const script=await jsResponse.text();
     expect(script).toContain("/api/analyze");
     expect(script).toContain("/api/scan");
+    expect(script).toContain("/api/pulse");
+    expect(script).toContain("renderWorldClocks");
+    expect(script).toContain("renderSpiderweb");
     expect(script).toContain("renderScanner");
     expect(script).toContain("runScanner");
     expect(script).toContain("loadDashboard");
