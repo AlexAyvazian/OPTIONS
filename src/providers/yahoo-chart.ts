@@ -112,7 +112,9 @@ function rowsFrom(
 export function createYahooChartClient(
   options:YahooChartClientOptions={},
 ):YahooChartClient{
-  const fetchImpl=options.fetchImpl??fetch;
+  const rawFetch=options.fetchImpl??fetch;
+  const fetchImpl:FetchLike=(input,init)=>
+    Reflect.apply(rawFetch,globalThis,[input,init]);
   const now=options.now??(()=>new Date());
   const bases=(options.baseUrls??BASE_URLS).map(value=>value.replace(/\/$/,""));
 
