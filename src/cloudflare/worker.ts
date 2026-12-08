@@ -1,5 +1,5 @@
 import { createAnalyzeHandler } from "../api/analyze.js";
-import { createMonitorHandler } from "../api/monitor.js";
+import { createMonitorHandler } from "../api/monitor.js";\nimport { createScanHandler } from "../api/scan.js";
 import type { Environment } from "../config/provider-runtime.js";
 
 type WorkerEnvironment=Environment & {
@@ -57,7 +57,7 @@ const worker={
       return withCors(json({status:"ok",service:"optionguard-gateway"},200),browserOrigin);
     }
 
-    if(url.pathname!=="/api/analyze"&&url.pathname!=="/api/monitor"){
+    if(url.pathname!=="/api/analyze"&&url.pathname!=="/api/monitor"&&url.pathname!=="/api/scan"){
       return withCors(json({error:"not found"},404),browserOrigin);
     }
 
