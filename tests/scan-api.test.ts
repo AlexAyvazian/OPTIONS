@@ -149,4 +149,61 @@ describe("createScanHandler",()=>{
     ]);
   });
 
+  it("fills the default dashboard from Massive within the free per-asset-class request budget",async()=>{
+    const calls:string[]=[];
+    const fetchImpl=vi.fn(async(input:string|URL|Request)=>{
+      const url=new URL(String(input));
+      calls.push(url.hostname+url.pathname);
+
+      if(url.pathname==="/v2/aggs/grouped/locale/us/market/stocks/2026-12-04"){
+        const tickers=["SPY","QQQ","NVDA","TSLA","AMD","AAPL","AMZN","META","MSFT","PLTR"];
+        return new Response(JSON.stringify({
+          status:"OK",
+          results:tickers.map((ticker,index)=>({
+            T:ticker,
+            t:Date.parse("2026-12-04T21:00:00Z"),
+            o:100+index,
+            h:103+index,
+            l:99+index,
+            c:102+index,
+            v:1000000+index*1000,
+            vw:101+index,
+          })),
+        }),{status:200});
+      }
+
+      if(url.pathname.startsWith("/futures/v1/aggs/")){
+        const contract=url.pathname.split("/").pop()||"";
+        expect(["ESZ6","NQZ6","YMZ6","RTYZ6"]).toContain(contract);
+        return new Response(JSON.stringify({
+          status:"OK",
+          results:Array.from({length:40},(_,index)=>({
+            window_start:(NOW.getTime()-(39-index)*5*60_000)*1_000_000,
+            open:5000+index,
+            high:5002+index,
+            low:4998+index,
+            close:5001+index,
+            volume:1000+index,
+          })),
+        }),{status:200});
+      }
+
+      throw new Error("unexpected URL "+url.toString());
+    });
+
+    const handler=createScanHandler(
+      {MASSIVE_API_KEY:"massive-key"},
+      {fetchImpl,now:fixedNow},
+    );
+    const response=await handler(new Request("https://optionguard.test/api/scan?scope=all"));
+
+    expect(response.status).toBe(200);
+    const body=await response.json();
+    expect(body.result.items).toHaveLength(14);
+    expect(body.result.failures).toHaveLength(0);
+    expect(body.result.items.filter((item:any)=>item.assetType==="stock")).toHaveLength(10);
+    expect(body.result.items.filter((item:any)=>item.assetType==="future")).toHaveLength(4);
+    expect(fetchImpl).toHaveBeenCalledTimes(5);
+  });
+
 });
