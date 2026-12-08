@@ -1,4 +1,4 @@
-import { createAnalyzeHandler } from "../api/analyze.js";
+import { createAnalyzeHandler } from "../api/analyze.js";\nimport { createScanHandler } from "../api/scan.js";
 import type {
   Environment,
   ProviderRuntimeOptions,
@@ -37,7 +37,7 @@ export function createAppRequestHandler(
   env:Environment,
   options:ProviderRuntimeOptions={},
 ):AppRequestHandler{
-  const analyzeHandler=createAnalyzeHandler(env,options);
+  const analyzeHandler=createAnalyzeHandler(env,options);\n  const scanHandler=createScanHandler(env,options);
   const gatewayUrl=value(env,"OPTIONGUARD_GATEWAY_URL");
   const gatewaySecret=value(env,"OPTIONGUARD_GATEWAY_SECRET");
   const fetchImpl=options.fetchImpl??fetch;
@@ -80,7 +80,7 @@ export function createAppRequestHandler(
   return async(request)=>{
     const url=new URL(request.url);
 
-    if(url.pathname==="/api/analyze"||url.pathname==="/api/monitor"){
+    if(url.pathname==="/api/analyze"||url.pathname==="/api/monitor"||url.pathname==="/api/scan"){
       return proxyGateway(request);
     }
 
