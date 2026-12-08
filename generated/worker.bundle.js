@@ -3955,8 +3955,28 @@ function createScanHandler(env, options = {}) {
         sourceName,
         now
       });
+      const providerStatus = [
+        {
+          id: "massive",
+          name: "Massive",
+          configured: Boolean(massiveScanner),
+          missing: massiveScanner ? [] : ["MASSIVE_API_KEY"],
+          access: "scanner-primary",
+          detail: massiveScanner ? massiveKeys.length + " key" + (massiveKeys.length === 1 ? "" : "s") + " configured" : "Not configured"
+        },
+        ...runtime.status,
+        {
+          id: "yahooChart",
+          name: "Yahoo Finance chart",
+          configured: true,
+          missing: [],
+          access: "free-keyless",
+          detail: "Automatic market-data fallback"
+        }
+      ];
       return json2({
         request: { scope, stocks, futures },
+        providerStatus,
         result
       }, 200);
     } catch (error) {
