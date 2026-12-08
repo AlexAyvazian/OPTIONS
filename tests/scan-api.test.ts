@@ -90,4 +90,58 @@ describe("createScanHandler",()=>{
       expect.arrayContaining(["NQ","ES"]),
     );
   });
+  it("falls back when Massive bars are too stale for an intraday scanner",async()=>{
+    const calls:string[]=[];
+    const fetchImpl=vi.fn(async(input:string|URL|Request)=>{
+      const url=new URL(String(input));
+      calls.push(url.hostname+url.pathname);
+
+      if(url.hostname==="api.massive.com"){
+        return new Response(JSON.stringify({
+          status:"OK",
+          results:[
+            {t:NOW.getTime()-4*60*60_000,o:100,h:101,l:99,c:100.25,v:1000},
+            {t:NOW.getTime()-3*60*60_000,o:100.25,h:101.5,l:100,c:101,v:1200},
+          ],
+        }),{status:200});
+      }
+
+      if(url.hostname==="query1.finance.yahoo.com"){
+        const values=rows("up").slice().reverse();
+        return new Response(JSON.stringify({
+          chart:{
+            result:[{
+              meta:{symbol:"NVDA"},
+              timestamp:values.map(row=>Math.floor(Date.parse(row.datetime)/1000)),
+              indicators:{quote:[{
+                open:values.map(row=>Number(row.open)),
+                high:values.map(row=>Number(row.high)),
+                low:values.map(row=>Number(row.low)),
+                close:values.map(row=>Number(row.close)),
+                volume:values.map(row=>Number(row.volume)),
+              }]},
+            }],
+            error:null,
+          },
+        }),{status:200});
+      }
+
+      throw new Error("unexpected URL "+url.toString());
+    });
+
+    const handler=createScanHandler(
+      {MASSIVE_API_KEY:"massive-key"},
+      {fetchImpl,now:fixedNow},
+    );
+    const response=await handler(new Request(
+      "https://optionguard.test/api/scan?scope=stocks&stocks=NVDA",
+    ));
+
+    expect(response.status).toBe(200);
+    const body=await response.json();
+    expect(body.result.items.map((item:any)=>item.symbol)).toEqual(["NVDA"]);
+    expect(calls.some(value=>value.startsWith("api.massive.com"))).toBe(true);
+    expect(calls.some(value=>value.startsWith("query1.finance.yahoo.com"))).toBe(true);
+  });
+
 });
