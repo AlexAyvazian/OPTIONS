@@ -37,20 +37,9 @@ describe("Massive scanner client",()=>{
     ]);
   });
 
-  it("resolves the active futures contract before loading 5-minute futures aggregates",async()=>{
+  it("derives the front quarterly index-futures contract without spending a contracts API call",async()=>{
     const fetchImpl=vi.fn(async(input:string|URL|Request)=>{
       const url=new URL(String(input));
-      if(url.pathname==="/futures/v1/contracts"){
-        expect(url.searchParams.get("product_code")).toBe("NQ");
-        expect(url.searchParams.get("active")).toBe("true");
-        return new Response(JSON.stringify({
-          status:"OK",
-          results:[
-            {ticker:"NQH7",days_to_maturity:101,last_trade_date:"2027-03-19"},
-            {ticker:"NQZ6",days_to_maturity:10,last_trade_date:"2026-12-18"},
-          ],
-        }),{status:200});
-      }
       expect(url.pathname).toBe("/futures/v1/aggs/NQZ6");
       expect(url.searchParams.get("resolution")).toBe("5min");
       return new Response(JSON.stringify({
@@ -79,7 +68,7 @@ describe("Massive scanner client",()=>{
       assetType:"future",
     });
 
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(result.data).toEqual([
       expect.objectContaining({symbol:"NQ",providerSymbol:"NQZ6",close:25010}),
       expect.objectContaining({symbol:"NQ",providerSymbol:"NQZ6",close:25030}),
@@ -109,4 +98,51 @@ describe("Massive scanner client",()=>{
 
     expect(seen).toEqual(["Bearer key-1","Bearer key-2"]);
   });
+  it("loads a whole stock watchlist from one Basic-plan grouped daily request",async()=>{
+    const scanNow=new Date("2026-12-08T07:00:00.000Z");
+    const fetchImpl=vi.fn(async(input:string|URL|Request,init?:RequestInit)=>{
+      const url=new URL(String(input));
+      expect(url.pathname).toBe("/v2/aggs/grouped/locale/us/market/stocks/2026-12-07");
+      expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer key-1");
+      return new Response(JSON.stringify({
+        status:"OK",
+        results:[
+          {T:"NVDA",t:Date.parse("2026-12-07T21:00:00Z"),o:180,h:186,l:179,c:185,v:42000000,vw:183.4},
+          {T:"AAPL",t:Date.parse("2026-12-07T21:00:00Z"),o:270,h:273,l:268,c:269,v:30000000,vw:270.1},
+          {T:"IGNORED",t:Date.parse("2026-12-07T21:00:00Z"),o:1,h:2,l:.5,c:1.5,v:10,vw:1.3},
+        ],
+      }),{status:200});
+    });
+
+    const client=createMassiveScannerClient({
+      apiKeys:["key-1"],
+      fetchImpl,
+      now:()=>new Date(scanNow),
+    });
+    const result=await client.getGroupedStockDaily(["NVDA","AAPL"]);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(result.data).toEqual([
+      expect.objectContaining({symbol:"NVDA",close:185,vwap:183.4}),
+      expect.objectContaining({symbol:"AAPL",close:269,vwap:270.1}),
+    ]);
+  });
+
+  it("does not retry a shared-account 429 across the other Massive keys",async()=>{
+    const fetchImpl=vi.fn(async()=>new Response(
+      JSON.stringify({status:"ERROR",error:"rate limit"}),
+      {status:429,statusText:"Too Many Requests"},
+    ));
+    const client=createMassiveScannerClient({
+      apiKeys:["key-1","key-2","key-3"],
+      fetchImpl,
+      now:fixedNow,
+    });
+
+    await expect(
+      client.getTimeSeries("AAPL",{assetType:"stock",interval:"5m"}),
+    ).rejects.toThrow("HTTP 429");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
 });
