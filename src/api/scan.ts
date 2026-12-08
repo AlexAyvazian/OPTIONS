@@ -3,7 +3,12 @@ import {
   type Environment,
   type ProviderRuntimeOptions,
 } from "../config/provider-runtime.js";
-import { scanMarket } from "../intelligence/market-scanner.js";
+import {
+  scanDailyStocks,
+  scanMarket,
+  type MarketScanFailure,
+  type MarketScanItem,
+} from "../intelligence/market-scanner.js";
 import { createYahooChartClient } from "../providers/yahoo-chart.js";
 import { createMassiveScannerClient } from "../providers/massive-scanner.js";
 
@@ -12,7 +17,7 @@ export type ScanHandler=(request:Request)=>Promise<Response>;
 const DEFAULT_STOCKS=[
   "SPY","QQQ","NVDA","TSLA","AMD","AAPL","AMZN","META","MSFT","PLTR",
 ];
-const DEFAULT_FUTURES=["ES","NQ","YM","RTY","CL","GC","SI","ZN"];
+const DEFAULT_FUTURES=["ES","NQ","YM","RTY"];
 
 function json(body:unknown,status:number):Response{
   return new Response(JSON.stringify(body),{
@@ -36,35 +41,6 @@ function csv(value:string|null|undefined,fallback:string[]):string[]{
     result.push(symbol);
   }
   return result;
-}
-
-function latestBarTime(value:unknown):number|null{
-  if(!Array.isArray(value)) return null;
-  let latest:number|null=null;
-  for(const row of value){
-    if(!row||typeof row!=="object"||Array.isArray(row)) continue;
-    const timestamp=(row as Record<string,unknown>).timestamp;
-    if(typeof timestamp!=="string") continue;
-    const parsed=Date.parse(timestamp);
-    if(!Number.isFinite(parsed)) continue;
-    latest=latest==null?parsed:Math.max(latest,parsed);
-  }
-  return latest;
-}
-
-function requireIntradayFreshness(
-  source:string,
-  envelope:{data:unknown},
-  current:Date,
-):void{
-  const latest=latestBarTime(envelope.data);
-  if(latest==null) throw new Error(source+" returned no timestamped bars");
-  const ageMs=Math.max(0,current.getTime()-latest);
-  const maxAgeMs=90*60_000;
-  if(ageMs>maxAgeMs){
-    const ageMinutes=Math.round(ageMs/60_000);
-    throw new Error(source+" bars are "+ageMinutes+" minutes old; intraday scanner requires <= 90 minutes");
-  }
 }
 
 export function createScanHandler(
@@ -104,24 +80,13 @@ export function createScanHandler(
       now,
     });
 
-    const barsClient={
+    const fallbackBarsClient={
       async getTimeSeries(symbol:string,query?:{
         interval?:string;
         outputsize?:number;
         assetType?:"stock"|"future";
       }){
         const failures:string[]=[];
-
-        if(massiveScanner){
-          try{
-            const envelope=await massiveScanner.getTimeSeries(symbol,query);
-            requireIntradayFreshness("Massive",envelope,now());
-            return envelope;
-          }catch(error){
-            failures.push("Massive: "+(error instanceof Error?error.message:String(error)));
-          }
-        }
-
         if(twelveData){
           try{
             return await twelveData.getTimeSeries(symbol,{
@@ -132,11 +97,33 @@ export function createScanHandler(
             failures.push("Twelve Data: "+(error instanceof Error?error.message:String(error)));
           }
         }
-
         try{
           return await yahooChart.getTimeSeries(symbol,query);
         }catch(error){
           failures.push("Yahoo Finance: "+(error instanceof Error?error.message:String(error)));
+          throw new Error(failures.join(" | "));
+        }
+      },
+    };
+
+    const barsClient={
+      async getTimeSeries(symbol:string,query?:{
+        interval?:string;
+        outputsize?:number;
+        assetType?:"stock"|"future";
+      }){
+        const failures:string[]=[];
+        if(massiveScanner){
+          try{
+            return await massiveScanner.getTimeSeries(symbol,query);
+          }catch(error){
+            failures.push("Massive: "+(error instanceof Error?error.message:String(error)));
+          }
+        }
+        try{
+          return await fallbackBarsClient.getTimeSeries(symbol,query);
+        }catch(error){
+          failures.push(error instanceof Error?error.message:String(error));
           throw new Error(failures.join(" | "));
         }
       },
@@ -161,7 +148,8 @@ export function createScanHandler(
       :csv(url.searchParams.get("stocks"),configuredStocks).slice(0,16);
     const futures=scope==="stocks"
       ?[]
-      :csv(url.searchParams.get("futures"),configuredFutures).slice(0,10);
+      :csv(url.searchParams.get("futures"),configuredFutures)
+        .slice(0,massiveScanner?4:10);
 
     if(stocks.length+futures.length===0){
       return json({error:"scanner universe is empty"},400);
@@ -171,13 +159,96 @@ export function createScanHandler(
     }
 
     try{
-      const result=await scanMarket({
-        stocks,
-        futures,
-        barsClient,
-        sourceName,
-        now,
-      });
+      const stockItems:MarketScanItem[]=[];
+      const stockFailures:MarketScanFailure[]=[];
+      let usedMassiveStockBulk=false;
+
+      if(stocks.length>0){
+        if(massiveScanner){
+          try{
+            const envelope=await massiveScanner.getGroupedStockDaily(stocks);
+            const scored=scanDailyStocks(envelope.data);
+            stockItems.push(...scored);
+            usedMassiveStockBulk=true;
+            const seen=new Set(scored.map(item=>item.symbol));
+            for(const symbol of stocks){
+              if(!seen.has(symbol)){
+                stockFailures.push({
+                  symbol,
+                  assetType:"stock",
+                  message:"Massive grouped daily response did not include this symbol.",
+                });
+              }
+            }
+          }catch(error){
+            const fallback=await scanMarket({
+              stocks,
+              futures:[],
+              barsClient:fallbackBarsClient,
+              sourceName:twelveData
+                ?"Twelve Data primary; Yahoo fallback"
+                :"Yahoo Finance chart (unofficial)",
+              now,
+            });
+            stockItems.push(...fallback.items);
+            stockFailures.push(...fallback.failures);
+          }
+        }else{
+          const fallback=await scanMarket({
+            stocks,
+            futures:[],
+            barsClient:fallbackBarsClient,
+            sourceName,
+            now,
+          });
+          stockItems.push(...fallback.items);
+          stockFailures.push(...fallback.failures);
+        }
+      }
+
+      const futureResult=futures.length>0
+        ?await scanMarket({
+            stocks:[],
+            futures,
+            barsClient,
+            sourceName,
+            now,
+          })
+        :null;
+
+      const items=[
+        ...stockItems,
+        ...(futureResult?.items??[]),
+      ].sort((a,b)=>b.strength-a.strength||a.symbol.localeCompare(b.symbol));
+      const failures=[
+        ...stockFailures,
+        ...(futureResult?.failures??[]),
+      ];
+      const result={
+        generatedAt:now().toISOString(),
+        source:massiveScanner
+          ?"Massive latest-available data with fallback providers"
+          :sourceName,
+        interval:stocks.length>0&&futures.length>0
+          ?"mixed" as const
+          :usedMassiveStockBulk
+            ?"session" as const
+            :"5min" as const,
+        methodology:usedMassiveStockBulk
+          ?(
+              "Stocks use Massive's latest available completed session and are scored from session open/close, VWAP, range position and daily move. "+
+              (futures.length
+                ?"Futures use 5-minute aggregate bars at the recency included by the connected plan. "
+                :"")+
+              "Scores are directional strength indexes, not probabilities or trade instructions."
+            )
+          :(futureResult?.methodology??"No scanner methodology was available."),
+        items,
+        bullish:items.filter(item=>item.direction==="bullish"),
+        bearish:items.filter(item=>item.direction==="bearish"),
+        neutral:items.filter(item=>item.direction==="neutral"),
+        failures,
+      };
       const providerStatus=[
         {
           id:"massive",
@@ -186,7 +257,7 @@ export function createScanHandler(
           missing:massiveScanner?[]:["MASSIVE_API_KEY"],
           access:"scanner-primary",
           detail:massiveScanner
-            ?massiveKeys.length+" key"+(massiveKeys.length===1?"":"s")+" configured"
+            ?massiveKeys.length+" key"+(massiveKeys.length===1?"":"s")+" configured · account limits are shared"
             :"Not configured",
         },
         ...runtime.status,

@@ -95,39 +95,96 @@ describe("createScanHandler",()=>{
       ]),
     );
   });
-  it("falls back when Massive bars are too stale for an intraday scanner",async()=>{
+  it("uses Massive latest-available EOD stock data instead of rejecting it as stale",async()=>{
+    const calls:string[]=[];
+    const scanNow=new Date("2026-12-08T07:00:00.000Z");
+    const fetchImpl=vi.fn(async(input:string|URL|Request)=>{
+      const url=new URL(String(input));
+      calls.push(url.hostname+url.pathname);
+
+      if(
+        url.hostname==="api.massive.com"&&
+        url.pathname==="/v2/aggs/grouped/locale/us/market/stocks/2026-12-07"
+      ){
+        return new Response(JSON.stringify({
+          status:"OK",
+          results:[
+            {
+              T:"NVDA",
+              t:Date.parse("2026-12-07T21:00:00.000Z"),
+              o:180,
+              h:186,
+              l:179,
+              c:185,
+              v:42000000,
+              vw:183.4,
+            },
+          ],
+        }),{status:200});
+      }
+
+      throw new Error("unexpected URL "+url.toString());
+    });
+
+    const handler=createScanHandler(
+      {MASSIVE_API_KEY:"massive-key"},
+      {fetchImpl,now:()=>new Date(scanNow)},
+    );
+    const response=await handler(new Request(
+      "https://optionguard.test/api/scan?scope=stocks&stocks=NVDA",
+    ));
+
+    expect(response.status).toBe(200);
+    const body=await response.json();
+    expect(body.result.items.map((item:any)=>item.symbol)).toEqual(["NVDA"]);
+    expect(body.result.items[0]).toEqual(
+      expect.objectContaining({
+        assetType:"stock",
+        price:185,
+        direction:"bullish",
+      }),
+    );
+    expect(calls).toEqual([
+      "api.massive.com/v2/aggs/grouped/locale/us/market/stocks/2026-12-07",
+    ]);
+  });
+
+  it("fills the default dashboard from Massive within the free per-asset-class request budget",async()=>{
     const calls:string[]=[];
     const fetchImpl=vi.fn(async(input:string|URL|Request)=>{
       const url=new URL(String(input));
       calls.push(url.hostname+url.pathname);
 
-      if(url.hostname==="api.massive.com"){
+      if(url.pathname==="/v2/aggs/grouped/locale/us/market/stocks/2026-12-04"){
+        const tickers=["SPY","QQQ","NVDA","TSLA","AMD","AAPL","AMZN","META","MSFT","PLTR"];
         return new Response(JSON.stringify({
           status:"OK",
-          results:[
-            {t:NOW.getTime()-4*60*60_000,o:100,h:101,l:99,c:100.25,v:1000},
-            {t:NOW.getTime()-3*60*60_000,o:100.25,h:101.5,l:100,c:101,v:1200},
-          ],
+          results:tickers.map((ticker,index)=>({
+            T:ticker,
+            t:Date.parse("2026-12-04T21:00:00Z"),
+            o:100+index,
+            h:103+index,
+            l:99+index,
+            c:102+index,
+            v:1000000+index*1000,
+            vw:101+index,
+          })),
         }),{status:200});
       }
 
-      if(url.hostname==="query1.finance.yahoo.com"){
-        const values=rows("up").slice().reverse();
+      if(url.pathname.startsWith("/futures/v1/aggs/")){
+        const contract=url.pathname.split("/").pop()||"";
+        expect(["ESZ6","NQZ6","YMZ6","RTYZ6"]).toContain(contract);
         return new Response(JSON.stringify({
-          chart:{
-            result:[{
-              meta:{symbol:"NVDA"},
-              timestamp:values.map(row=>Math.floor(Date.parse(row.datetime)/1000)),
-              indicators:{quote:[{
-                open:values.map(row=>Number(row.open)),
-                high:values.map(row=>Number(row.high)),
-                low:values.map(row=>Number(row.low)),
-                close:values.map(row=>Number(row.close)),
-                volume:values.map(row=>Number(row.volume)),
-              }]},
-            }],
-            error:null,
-          },
+          status:"OK",
+          results:Array.from({length:40},(_,index)=>({
+            window_start:(NOW.getTime()-(39-index)*5*60_000)*1_000_000,
+            open:5000+index,
+            high:5002+index,
+            low:4998+index,
+            close:5001+index,
+            volume:1000+index,
+          })),
         }),{status:200});
       }
 
@@ -138,15 +195,15 @@ describe("createScanHandler",()=>{
       {MASSIVE_API_KEY:"massive-key"},
       {fetchImpl,now:fixedNow},
     );
-    const response=await handler(new Request(
-      "https://optionguard.test/api/scan?scope=stocks&stocks=NVDA",
-    ));
+    const response=await handler(new Request("https://optionguard.test/api/scan?scope=all"));
 
     expect(response.status).toBe(200);
     const body=await response.json();
-    expect(body.result.items.map((item:any)=>item.symbol)).toEqual(["NVDA"]);
-    expect(calls.some(value=>value.startsWith("api.massive.com"))).toBe(true);
-    expect(calls.some(value=>value.startsWith("query1.finance.yahoo.com"))).toBe(true);
+    expect(body.result.items).toHaveLength(14);
+    expect(body.result.failures).toHaveLength(0);
+    expect(body.result.items.filter((item:any)=>item.assetType==="stock")).toHaveLength(10);
+    expect(body.result.items.filter((item:any)=>item.assetType==="future")).toHaveLength(4);
+    expect(fetchImpl).toHaveBeenCalledTimes(5);
   });
 
 });
