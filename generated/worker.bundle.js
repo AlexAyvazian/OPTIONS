@@ -3464,6 +3464,79 @@ function classify(symbol, assetType, rawBars) {
     reasons
   };
 }
+function scanDailyStocks(rows3) {
+  return rows3.map((row) => {
+    const open = row.open;
+    const close = row.close;
+    const high = row.high;
+    const low = row.low;
+    const vwap = row.vwap;
+    const changePct = open != null && close != null && open !== 0 ? (close - open) / open * 100 : null;
+    const rangePosition = close != null && high != null && low != null && high > low ? (close - low) / (high - low) : null;
+    let score = 0;
+    const reasons = [];
+    if (open != null && close != null) {
+      if (close > open) {
+        score += 25;
+        reasons.push("Closed above the session open.");
+      } else if (close < open) {
+        score -= 25;
+        reasons.push("Closed below the session open.");
+      }
+    }
+    if (close != null && vwap != null) {
+      if (close > vwap) {
+        score += 20;
+        reasons.push("Closed above session VWAP.");
+      } else if (close < vwap) {
+        score -= 20;
+        reasons.push("Closed below session VWAP.");
+      }
+    }
+    if (rangePosition != null) {
+      if (rangePosition >= 0.7) {
+        score += 20;
+        reasons.push("Closed in the upper part of the session range.");
+      } else if (rangePosition <= 0.3) {
+        score -= 20;
+        reasons.push("Closed in the lower part of the session range.");
+      }
+    }
+    if (changePct != null) {
+      if (changePct >= 1.5) score += 20;
+      else if (changePct >= 0.5) score += 10;
+      else if (changePct <= -1.5) score -= 20;
+      else if (changePct <= -0.5) score -= 10;
+      if (Math.abs(changePct) >= 0.5) {
+        reasons.push(
+          "Session move was " + (changePct > 0 ? "positive " : "negative ") + Math.abs(changePct).toFixed(2) + "%."
+        );
+      }
+    }
+    score = Math.max(-100, Math.min(100, Math.round(score)));
+    const direction = score >= 25 ? "bullish" : score <= -25 ? "bearish" : "neutral";
+    if (reasons.length === 0) {
+      reasons.push("Latest available session did not show a decisive directional setup.");
+    }
+    return {
+      symbol: row.symbol,
+      assetType: "stock",
+      direction,
+      score,
+      strength: Math.abs(score),
+      price: round6(close),
+      changePct: round6(changePct),
+      rsi14: null,
+      ema9: null,
+      ema21: null,
+      vwap: round6(vwap),
+      macdHistogram: null,
+      relativeVolume: null,
+      latestTimestamp: row.timestamp,
+      reasons
+    };
+  }).sort((a, b) => b.strength - a.strength || a.symbol.localeCompare(b.symbol));
+}
 async function inBatches(values, size, task) {
   const results2 = [];
   for (let index = 0; index < values.length; index += size) {
@@ -3664,6 +3737,71 @@ function ymd(date) {
 function minusDays(date, days) {
   return new Date(date.getTime() - days * 864e5);
 }
+function ymdFromParts(year, month, day) {
+  return [
+    String(year).padStart(4, "0"),
+    String(month).padStart(2, "0"),
+    String(day).padStart(2, "0")
+  ].join("-");
+}
+function previousWeekday(dateString2) {
+  const date = /* @__PURE__ */ new Date(dateString2 + "T12:00:00.000Z");
+  do {
+    date.setUTCDate(date.getUTCDate() - 1);
+  } while (date.getUTCDay() === 0 || date.getUTCDay() === 6);
+  return ymd(date);
+}
+function latestBasicStockDate(current) {
+  const formatter = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23"
+  });
+  const parts = Object.fromEntries(
+    formatter.formatToParts(current).filter((part) => part.type !== "literal").map((part) => [part.type, part.value])
+  );
+  const dateString2 = ymdFromParts(
+    Number(parts.year),
+    Number(parts.month),
+    Number(parts.day)
+  );
+  const weekday = parts.weekday;
+  const minutes = Number(parts.hour) * 60 + Number(parts.minute);
+  if (weekday === "Sat" || weekday === "Sun") return previousWeekday(dateString2);
+  if (minutes >= 20 * 60 + 15) return dateString2;
+  return previousWeekday(dateString2);
+}
+function thirdFriday(year, month) {
+  const first = new Date(Date.UTC(year, month - 1, 1, 12));
+  const offset = (5 - first.getUTCDay() + 7) % 7;
+  return new Date(Date.UTC(year, month - 1, 1 + offset + 14, 12));
+}
+function quarterlyIndexContract(productCode, current) {
+  if (!["ES", "NQ", "YM", "RTY"].includes(productCode)) return null;
+  const quarters = [
+    { month: 3, code: "H" },
+    { month: 6, code: "M" },
+    { month: 9, code: "U" },
+    { month: 12, code: "Z" }
+  ];
+  const currentMs = current.getTime();
+  const startYear = current.getUTCFullYear();
+  for (let year = startYear; year <= startYear + 1; year += 1) {
+    for (const quarter of quarters) {
+      const expiration = thirdFriday(year, quarter.month);
+      const rollAt = expiration.getTime() - 8 * 864e5;
+      if (currentMs < rollAt) {
+        return productCode + quarter.code + String(year % 10);
+      }
+    }
+  }
+  return productCode + "H" + String((startYear + 2) % 10);
+}
 function results(value2) {
   return Array.isArray(value2) ? value2.filter((item) => Boolean(item) && typeof item === "object" && !Array.isArray(item)) : [];
 }
@@ -3685,6 +3823,25 @@ function normalizeStockBars(symbol, raw, outputsize) {
   }).filter((row) => row != null);
   bars.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
   return bars.slice(Math.max(0, bars.length - outputsize));
+}
+function normalizeGroupedStockBars(requested, raw) {
+  return results(raw?.results).map((row) => {
+    const symbol = typeof row.T === "string" ? row.T.trim().toUpperCase() : "";
+    if (!symbol || !requested.has(symbol)) return null;
+    const timestamp2 = isoFromMillis(row.t);
+    const close = numberOrNull6(row.c);
+    if (!timestamp2 || close == null) return null;
+    return {
+      symbol,
+      timestamp: timestamp2,
+      open: numberOrNull6(row.o),
+      high: numberOrNull6(row.h),
+      low: numberOrNull6(row.l),
+      close,
+      volume: numberOrNull6(row.v),
+      vwap: numberOrNull6(row.vw)
+    };
+  }).filter((row) => row != null);
 }
 function normalizeFutureBars(symbol, providerSymbol2, raw, outputsize) {
   const bars = results(raw?.results).map((row) => {
@@ -3741,7 +3898,7 @@ function createMassiveScannerClient(options) {
         });
       } catch (error) {
         lastError = error;
-        const retryable = error instanceof ProviderHttpError && [401, 403, 429].includes(error.status);
+        const retryable = error instanceof ProviderHttpError && error.status === 401;
         if (!retryable) throw error;
       }
     }
@@ -3775,12 +3932,54 @@ function createMassiveScannerClient(options) {
     return preferred.ticker;
   }
   return {
+    async getGroupedStockDaily(inputSymbols) {
+      const requested = new Set(
+        inputSymbols.map((symbol) => symbol.trim().toUpperCase()).filter(Boolean)
+      );
+      if (requested.size === 0) {
+        return {
+          source: SOURCE12,
+          category: "market-bars",
+          retrievedAt: now().toISOString(),
+          data: [],
+          raw: { status: "OK", results: [] }
+        };
+      }
+      let date = latestBasicStockDate(now());
+      let lastError = null;
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        const url = new URL(
+          baseUrl + "/v2/aggs/grouped/locale/us/market/stocks/" + date
+        );
+        url.searchParams.set("adjusted", "true");
+        try {
+          const raw = await getJson(url);
+          const data = normalizeGroupedStockBars(requested, raw);
+          if (data.length > 0) {
+            return {
+              source: SOURCE12,
+              category: "market-bars",
+              retrievedAt: now().toISOString(),
+              data,
+              raw
+            };
+          }
+        } catch (error) {
+          lastError = error;
+          if (!(error instanceof ProviderHttpError) || error.status !== 403) {
+            throw error;
+          }
+        }
+        date = previousWeekday(date);
+      }
+      throw lastError instanceof Error ? lastError : new Error("Massive returned no grouped daily stock data");
+    },
     async getTimeSeries(inputSymbol, requestOptions = {}) {
       const symbol = required10("Symbol", inputSymbol).toUpperCase();
       const assetType = requestOptions.assetType ?? "stock";
       const outputsize = Math.max(2, Math.min(500, Math.trunc(requestOptions.outputsize ?? 100)));
       if (assetType === "future") {
-        const contract = await resolveFutureContract(symbol);
+        const contract = quarterlyIndexContract(symbol, now()) ?? await resolveFutureContract(symbol);
         const url2 = new URL(baseUrl + "/futures/v1/aggs/" + encodeURIComponent(contract));
         url2.searchParams.set("resolution", "5min");
         url2.searchParams.set("limit", String(outputsize));
@@ -3831,7 +4030,7 @@ var DEFAULT_STOCKS = [
   "MSFT",
   "PLTR"
 ];
-var DEFAULT_FUTURES = ["ES", "NQ", "YM", "RTY", "CL", "GC", "SI", "ZN"];
+var DEFAULT_FUTURES = ["ES", "NQ", "YM", "RTY"];
 function json2(body, status) {
   return new Response(JSON.stringify(body), {
     status,
@@ -3853,29 +4052,6 @@ function csv(value2, fallback) {
     result.push(symbol);
   }
   return result;
-}
-function latestBarTime(value2) {
-  if (!Array.isArray(value2)) return null;
-  let latest = null;
-  for (const row of value2) {
-    if (!row || typeof row !== "object" || Array.isArray(row)) continue;
-    const timestamp2 = row.timestamp;
-    if (typeof timestamp2 !== "string") continue;
-    const parsed = Date.parse(timestamp2);
-    if (!Number.isFinite(parsed)) continue;
-    latest = latest == null ? parsed : Math.max(latest, parsed);
-  }
-  return latest;
-}
-function requireIntradayFreshness(source, envelope, current) {
-  const latest = latestBarTime(envelope.data);
-  if (latest == null) throw new Error(source + " returned no timestamped bars");
-  const ageMs = Math.max(0, current.getTime() - latest);
-  const maxAgeMs = 90 * 6e4;
-  if (ageMs > maxAgeMs) {
-    const ageMinutes = Math.round(ageMs / 6e4);
-    throw new Error(source + " bars are " + ageMinutes + " minutes old; intraday scanner requires <= 90 minutes");
-  }
 }
 function createScanHandler(env, options = {}) {
   const runtime = createProviderRuntime(env, options);
@@ -3901,18 +4077,9 @@ function createScanHandler(env, options = {}) {
       fetchImpl: options.fetchImpl,
       now
     });
-    const barsClient = {
+    const fallbackBarsClient = {
       async getTimeSeries(symbol, query) {
         const failures = [];
-        if (massiveScanner) {
-          try {
-            const envelope = await massiveScanner.getTimeSeries(symbol, query);
-            requireIntradayFreshness("Massive", envelope, now());
-            return envelope;
-          } catch (error) {
-            failures.push("Massive: " + (error instanceof Error ? error.message : String(error)));
-          }
-        }
         if (twelveData) {
           try {
             return await twelveData.getTimeSeries(symbol, {
@@ -3931,6 +4098,24 @@ function createScanHandler(env, options = {}) {
         }
       }
     };
+    const barsClient = {
+      async getTimeSeries(symbol, query) {
+        const failures = [];
+        if (massiveScanner) {
+          try {
+            return await massiveScanner.getTimeSeries(symbol, query);
+          } catch (error) {
+            failures.push("Massive: " + (error instanceof Error ? error.message : String(error)));
+          }
+        }
+        try {
+          return await fallbackBarsClient.getTimeSeries(symbol, query);
+        } catch (error) {
+          failures.push(error instanceof Error ? error.message : String(error));
+          throw new Error(failures.join(" | "));
+        }
+      }
+    };
     const sourceName = massiveScanner ? "Massive primary; Twelve Data/Yahoo fallback" : twelveData ? "Twelve Data primary; Yahoo fallback" : "Yahoo Finance chart (unofficial)";
     const url = new URL(request.url);
     const scope = (url.searchParams.get("scope") || "all").trim().toLowerCase();
@@ -3940,7 +4125,7 @@ function createScanHandler(env, options = {}) {
     const configuredStocks = csv(env.OPTIONGUARD_SCAN_STOCKS, DEFAULT_STOCKS);
     const configuredFutures = csv(env.OPTIONGUARD_SCAN_FUTURES, DEFAULT_FUTURES);
     const stocks = scope === "futures" ? [] : csv(url.searchParams.get("stocks"), configuredStocks).slice(0, 16);
-    const futures = scope === "stocks" ? [] : csv(url.searchParams.get("futures"), configuredFutures).slice(0, 10);
+    const futures = scope === "stocks" ? [] : csv(url.searchParams.get("futures"), configuredFutures).slice(0, massiveScanner ? 4 : 10);
     if (stocks.length + futures.length === 0) {
       return json2({ error: "scanner universe is empty" }, 400);
     }
@@ -3948,13 +4133,75 @@ function createScanHandler(env, options = {}) {
       return json2({ error: "scanner supports at most 24 symbols per request" }, 400);
     }
     try {
-      const result = await scanMarket({
-        stocks,
+      const stockItems = [];
+      const stockFailures = [];
+      let usedMassiveStockBulk = false;
+      if (stocks.length > 0) {
+        if (massiveScanner) {
+          try {
+            const envelope = await massiveScanner.getGroupedStockDaily(stocks);
+            const scored = scanDailyStocks(envelope.data);
+            stockItems.push(...scored);
+            usedMassiveStockBulk = true;
+            const seen = new Set(scored.map((item) => item.symbol));
+            for (const symbol of stocks) {
+              if (!seen.has(symbol)) {
+                stockFailures.push({
+                  symbol,
+                  assetType: "stock",
+                  message: "Massive grouped daily response did not include this symbol."
+                });
+              }
+            }
+          } catch (error) {
+            const fallback = await scanMarket({
+              stocks,
+              futures: [],
+              barsClient: fallbackBarsClient,
+              sourceName: twelveData ? "Twelve Data primary; Yahoo fallback" : "Yahoo Finance chart (unofficial)",
+              now
+            });
+            stockItems.push(...fallback.items);
+            stockFailures.push(...fallback.failures);
+          }
+        } else {
+          const fallback = await scanMarket({
+            stocks,
+            futures: [],
+            barsClient: fallbackBarsClient,
+            sourceName,
+            now
+          });
+          stockItems.push(...fallback.items);
+          stockFailures.push(...fallback.failures);
+        }
+      }
+      const futureResult = futures.length > 0 ? await scanMarket({
+        stocks: [],
         futures,
         barsClient,
         sourceName,
         now
-      });
+      }) : null;
+      const items = [
+        ...stockItems,
+        ...futureResult?.items ?? []
+      ].sort((a, b) => b.strength - a.strength || a.symbol.localeCompare(b.symbol));
+      const failures = [
+        ...stockFailures,
+        ...futureResult?.failures ?? []
+      ];
+      const result = {
+        generatedAt: now().toISOString(),
+        source: massiveScanner ? "Massive latest-available data with fallback providers" : sourceName,
+        interval: stocks.length > 0 && futures.length > 0 ? "mixed" : usedMassiveStockBulk ? "session" : "5min",
+        methodology: usedMassiveStockBulk ? "Stocks use Massive's latest available completed session and are scored from session open/close, VWAP, range position and daily move. " + (futures.length ? "Futures use 5-minute aggregate bars at the recency included by the connected plan. " : "") + "Scores are directional strength indexes, not probabilities or trade instructions." : futureResult?.methodology ?? "No scanner methodology was available.",
+        items,
+        bullish: items.filter((item) => item.direction === "bullish"),
+        bearish: items.filter((item) => item.direction === "bearish"),
+        neutral: items.filter((item) => item.direction === "neutral"),
+        failures
+      };
       const providerStatus = [
         {
           id: "massive",
@@ -3962,7 +4209,7 @@ function createScanHandler(env, options = {}) {
           configured: Boolean(massiveScanner),
           missing: massiveScanner ? [] : ["MASSIVE_API_KEY"],
           access: "scanner-primary",
-          detail: massiveScanner ? massiveKeys.length + " key" + (massiveKeys.length === 1 ? "" : "s") + " configured" : "Not configured"
+          detail: massiveScanner ? massiveKeys.length + " key" + (massiveKeys.length === 1 ? "" : "s") + " configured \xB7 account limits are shared" : "Not configured"
         },
         ...runtime.status,
         {
