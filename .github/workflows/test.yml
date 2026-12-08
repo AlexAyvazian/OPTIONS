@@ -35,4 +35,6 @@ jobs:
           done
 
           test "$ready" -eq 1
-          curl --fail --silent http://127.0.0.1:3210/ | grep -q "Options Insight Command Center"
+          curl --fail --silent http://127.0.0.1:3210/ | grep -q "<title>OptionGuard</title>"
+          test -z "$(curl --fail --silent http://127.0.0.1:3210/styles.css)"
+          test -z "$(curl --fail --silent http://127.0.0.1:3210/app.js)"
