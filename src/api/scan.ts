@@ -5,6 +5,7 @@ import {
 } from "../config/provider-runtime.js";
 import { scanMarket } from "../intelligence/market-scanner.js";
 import { createYahooChartClient } from "../providers/yahoo-chart.js";
+import { createMassiveScannerClient } from "../providers/massive-scanner.js";
 
 export type ScanHandler=(request:Request)=>Promise<Response>;
 
@@ -44,6 +45,25 @@ export function createScanHandler(
   const runtime=createProviderRuntime(env,options);
   const now=options.now??(()=>new Date());
 
+  const massiveKeys=Object.entries(env)
+    .filter(([name,value])=>/^MASSIVE_API_KEY(?:_\d+)?$/.test(name)&&Boolean(value?.trim()))
+    .sort(([a],[b])=>{
+      if(a==="MASSIVE_API_KEY") return -1;
+      if(b==="MASSIVE_API_KEY") return 1;
+      const ai=Number(a.match(/_(\d+)$/)?.[1]??0);
+      const bi=Number(b.match(/_(\d+)$/)?.[1]??0);
+      return ai-bi;
+    })
+    .map(([,value])=>value!.trim());
+
+  const massiveScanner=massiveKeys.length
+    ?createMassiveScannerClient({
+        apiKeys:massiveKeys,
+        fetchImpl:options.fetchImpl,
+        now,
+      })
+    :null;
+
   return async(request)=>{
     if(request.method.toUpperCase()!=="GET"){
       return json({error:"method not allowed"},405);
@@ -54,17 +74,48 @@ export function createScanHandler(
       fetchImpl:options.fetchImpl,
       now,
     });
-    const barsClient=twelveData
-      ?{
-          getTimeSeries:(symbol:string,query?:{
-            interval?:string;outputsize?:number;assetType?:"stock"|"future";
-          })=>twelveData.getTimeSeries(symbol,{
-            interval:query?.interval==="5m"?"5min":query?.interval,
-            outputsize:query?.outputsize,
-          }),
+
+    const barsClient={
+      async getTimeSeries(symbol:string,query?:{
+        interval?:string;
+        outputsize?:number;
+        assetType?:"stock"|"future";
+      }){
+        const failures:string[]=[];
+
+        if(massiveScanner){
+          try{
+            return await massiveScanner.getTimeSeries(symbol,query);
+          }catch(error){
+            failures.push("Massive: "+(error instanceof Error?error.message:String(error)));
+          }
         }
-      :yahooChart;
-    const sourceName=twelveData?"Twelve Data":"Yahoo Finance chart (unofficial)";
+
+        if(twelveData){
+          try{
+            return await twelveData.getTimeSeries(symbol,{
+              interval:query?.interval==="5m"?"5min":query?.interval,
+              outputsize:query?.outputsize,
+            });
+          }catch(error){
+            failures.push("Twelve Data: "+(error instanceof Error?error.message:String(error)));
+          }
+        }
+
+        try{
+          return await yahooChart.getTimeSeries(symbol,query);
+        }catch(error){
+          failures.push("Yahoo Finance: "+(error instanceof Error?error.message:String(error)));
+          throw new Error(failures.join(" | "));
+        }
+      },
+    };
+
+    const sourceName=massiveScanner
+      ?"Massive primary; Twelve Data/Yahoo fallback"
+      :twelveData
+        ?"Twelve Data primary; Yahoo fallback"
+        :"Yahoo Finance chart (unofficial)";
 
     const url=new URL(request.url);
     const scope=(url.searchParams.get("scope")||"all").trim().toLowerCase();
