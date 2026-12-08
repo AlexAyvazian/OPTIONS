@@ -4234,8 +4234,281 @@ function createScanHandler(env, options = {}) {
   };
 }
 
+// src/providers/government-feeds.ts
+var FEEDS = [
+  {
+    source: "Federal Reserve",
+    url: "https://www.federalreserve.gov/feeds/press_all.xml",
+    kind: "rss"
+  },
+  {
+    source: "SEC",
+    url: "https://www.sec.gov/news/pressreleases.rss",
+    kind: "rss"
+  },
+  {
+    source: "U.S. Treasury",
+    url: "https://home.treasury.gov/news/press-releases",
+    kind: "treasury"
+  }
+];
+function decode(value2) {
+  return value2.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+}
+function iso4(value2) {
+  const parsed = Date.parse(decode(value2));
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
+}
+function tag(item, name) {
+  const pattern = new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/" + name + ">", "i");
+  return pattern.exec(item)?.[1]?.trim() ?? "";
+}
+function parseRss(source, xml) {
+  const entries = xml.match(/<item\b[\s\S]*?<\/item>/gi) ?? [];
+  return entries.map((item) => {
+    const title = decode(tag(item, "title"));
+    const url = decode(tag(item, "link"));
+    if (!title || !url) return null;
+    return {
+      source,
+      title,
+      url,
+      publishedAt: iso4(tag(item, "pubDate") || tag(item, "date")),
+      summary: decode(tag(item, "description")) || null
+    };
+  }).filter((item) => item != null);
+}
+function parseTreasury(html) {
+  const items = [];
+  const linkPattern = /<a\b[^>]*href=["']([^"']*\/news\/press-releases\/[^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let match;
+  while ((match = linkPattern.exec(html)) && items.length < 25) {
+    const relative = match[1] ?? "";
+    const title = decode(match[2] ?? "");
+    if (!relative || !title || items.some((item) => item.url.endsWith(relative))) continue;
+    const context = html.slice(Math.max(0, match.index - 800), match.index + 200);
+    const timeMatch = /<time\b[^>]*datetime=["']([^"']+)["'][^>]*>/i.exec(context);
+    items.push({
+      source: "U.S. Treasury",
+      title,
+      url: new URL(relative, "https://home.treasury.gov").toString(),
+      publishedAt: timeMatch ? iso4(timeMatch[1] ?? "") : null,
+      summary: null
+    });
+  }
+  return items;
+}
+function createGovernmentFeedsClient(options = {}) {
+  const rawFetch = options.fetchImpl ?? fetch;
+  const fetchImpl = (input, init) => Reflect.apply(rawFetch, globalThis, [input, init]);
+  return {
+    async getAnnouncements() {
+      const settled = await Promise.all(FEEDS.map(async (feed) => {
+        try {
+          const response = await fetchImpl(feed.url, {
+            method: "GET",
+            headers: {
+              Accept: feed.kind === "rss" ? "application/rss+xml, application/xml, text/xml, */*" : "text/html, */*",
+              "User-Agent": "OptionGuard/1.0"
+            }
+          });
+          if (!response.ok) {
+            throw new Error("HTTP " + response.status + " " + response.statusText);
+          }
+          const body = await response.text();
+          const items2 = feed.kind === "rss" ? parseRss(feed.source, body) : parseTreasury(body);
+          return {
+            source: feed.source,
+            items: items2,
+            error: null
+          };
+        } catch (error) {
+          return {
+            source: feed.source,
+            items: [],
+            error: error instanceof Error ? error.message : String(error)
+          };
+        }
+      }));
+      const items = settled.flatMap((feed) => feed.items).sort(
+        (a, b) => (b.publishedAt ? Date.parse(b.publishedAt) : 0) - (a.publishedAt ? Date.parse(a.publishedAt) : 0)
+      ).slice(0, 40);
+      return { items, feeds: settled };
+    }
+  };
+}
+
+// src/api/pulse.ts
+var GOV_TOPICS = [
+  {
+    topic: "monetary-policy",
+    pattern: /\b(federal reserve|fomc|monetary|interest rate|interest rates|rate decision|inflation|liquidity)\b/i,
+    assets: ["SPY", "QQQ", "TLT", "IWM", "KRE"]
+  },
+  {
+    topic: "trade-sanctions",
+    pattern: /\b(tariff|tariffs|sanction|sanctions|ofac|trade|export control|import restriction)\b/i,
+    assets: ["SPY", "QQQ", "XLE", "USO", "GLD"]
+  },
+  {
+    topic: "market-regulation",
+    pattern: /\b(sec|securities|market structure|exchange|broker|clearing|listing|investor|capital market)\b/i,
+    assets: ["SPY", "QQQ", "XLF", "COIN"]
+  },
+  {
+    topic: "banking-liquidity",
+    pattern: /\b(bank|banking|capital requirement|liquidity|credit|lending|treasury market)\b/i,
+    assets: ["XLF", "KRE", "TLT", "SPY"]
+  },
+  {
+    topic: "crypto-regulation",
+    pattern: /\b(crypto|bitcoin|ethereum|digital asset|stablecoin)\b/i,
+    assets: ["BTC", "ETH", "COIN", "MSTR"]
+  },
+  {
+    topic: "energy-policy",
+    pattern: /\b(oil|crude|energy|petroleum|natural gas|drilling)\b/i,
+    assets: ["XLE", "USO", "XOM", "CVX"]
+  }
+];
+function json3(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store"
+    }
+  });
+}
+function slug(value2) {
+  return value2.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+}
+function addNode(nodes, node) {
+  if (!nodes.has(node.id)) nodes.set(node.id, node);
+}
+function governmentLinks(items) {
+  const nodes = /* @__PURE__ */ new Map();
+  const edges = [];
+  const events = items.map((item, index) => {
+    const haystack = item.title + " " + (item.summary ?? "");
+    const matched = GOV_TOPICS.filter((rule) => rule.pattern.test(haystack));
+    const topics = [...new Set(matched.map((rule) => rule.topic))];
+    const affectedAssets = [...new Set(matched.flatMap((rule) => rule.assets))];
+    const sourceId = "gov-source:" + slug(item.source);
+    const eventId = "gov-event:" + index + ":" + slug(item.title).slice(0, 42);
+    addNode(nodes, { id: sourceId, label: item.source, type: "source", group: "government" });
+    addNode(nodes, { id: eventId, label: item.title, type: "event", group: "government" });
+    edges.push({ source: sourceId, target: eventId, kind: "published" });
+    for (const topic of topics) {
+      const topicId = "gov-topic:" + topic;
+      addNode(nodes, { id: topicId, label: topic, type: "topic", group: "government" });
+      edges.push({ source: eventId, target: topicId, kind: "topic" });
+      for (const asset of affectedAssets) {
+        const assetId = "gov-asset:" + asset;
+        addNode(nodes, { id: assetId, label: asset, type: "asset", group: "government" });
+        edges.push({ source: topicId, target: assetId, kind: "asset" });
+      }
+    }
+    return { ...item, topics, affectedAssets };
+  });
+  return { events, nodes: [...nodes.values()], edges };
+}
+function socialNetwork(analysis) {
+  const nodes = /* @__PURE__ */ new Map();
+  const edges = [];
+  analysis.events.slice(0, 20).forEach((event, index) => {
+    const sourceLabel = event.authorHandle ? "@" + event.authorHandle : event.source;
+    const sourceId = "social-source:" + slug(sourceLabel);
+    const eventId = "social-event:" + index + ":" + slug(event.rawText).slice(0, 42);
+    addNode(nodes, { id: sourceId, label: sourceLabel, type: "source", group: "social" });
+    addNode(nodes, {
+      id: eventId,
+      label: event.rawText.length > 72 ? event.rawText.slice(0, 69) + "\u2026" : event.rawText,
+      type: "event",
+      group: "social"
+    });
+    edges.push({ source: sourceId, target: eventId, kind: "published" });
+    for (const topic of event.topics) {
+      const topicId = "social-topic:" + topic;
+      addNode(nodes, { id: topicId, label: topic, type: "topic", group: "social" });
+      edges.push({ source: eventId, target: topicId, kind: "topic" });
+      const assets = event.affectedAssets;
+      for (const asset of assets) {
+        const assetId = "social-asset:" + asset;
+        addNode(nodes, { id: assetId, label: asset, type: "asset", group: "social" });
+        edges.push({ source: topicId, target: assetId, kind: "asset" });
+      }
+    }
+  });
+  return { nodes: [...nodes.values()], edges };
+}
+function createPulseHandler(env, options = {}) {
+  const now = options.now ?? (() => /* @__PURE__ */ new Date());
+  const runtime = createProviderRuntime(env, options);
+  const government = createGovernmentFeedsClient({
+    fetchImpl: options.fetchImpl,
+    now
+  });
+  return async (request) => {
+    if (request.method.toUpperCase() !== "GET") {
+      return json3({ error: "method not allowed" }, 405);
+    }
+    const failures = [];
+    let socialEnvelope = null;
+    if (runtime.clients.truthSocial) {
+      try {
+        socialEnvelope = await runtime.clients.truthSocial.getPublicPosts(
+          "realDonaldTrump",
+          20
+        );
+      } catch (error) {
+        failures.push({
+          source: "Truth Social",
+          message: error instanceof Error ? error.message : String(error)
+        });
+      }
+    }
+    const socialEvidence = socialEnvelope ? [socialEnvelope] : [];
+    const socialAnalysis = deriveSocialCatalysts(
+      socialEvidence,
+      "__DASHBOARD__",
+      now()
+    );
+    const socialGraph = socialNetwork(socialAnalysis);
+    const gov = await government.getAnnouncements();
+    for (const feed of gov.feeds) {
+      if (feed.error) {
+        failures.push({ source: feed.source, message: feed.error });
+      }
+    }
+    const govLinks = governmentLinks(gov.items);
+    return json3({
+      generatedAt: now().toISOString(),
+      social: {
+        posts: socialEnvelope?.data ?? [],
+        events: socialAnalysis.events,
+        highestSeverity: socialAnalysis.highestSeverity
+      },
+      government: {
+        items: govLinks.events,
+        feeds: gov.feeds.map((feed) => ({
+          source: feed.source,
+          ok: feed.error == null,
+          count: feed.items.length,
+          error: feed.error
+        }))
+      },
+      network: {
+        nodes: [...socialGraph.nodes, ...govLinks.nodes],
+        edges: [...socialGraph.edges, ...govLinks.edges]
+      },
+      failures
+    });
+  };
+}
+
 // src/cloudflare/worker.ts
-function json3(body, status, headers = {}) {
+function json4(body, status, headers = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -4272,26 +4545,26 @@ var worker = {
     const url = new URL(request.url);
     const browserOrigin = allowedOrigin(request, env);
     if (request.method.toUpperCase() === "OPTIONS") {
-      if (!browserOrigin) return json3({ error: "origin not allowed" }, 403);
+      if (!browserOrigin) return json4({ error: "origin not allowed" }, 403);
       return new Response(null, { status: 204, headers: corsHeaders(browserOrigin) });
     }
     if (url.pathname === "/health") {
-      return withCors(json3({ status: "ok", service: "optionguard-gateway" }, 200), browserOrigin);
+      return withCors(json4({ status: "ok", service: "optionguard-gateway" }, 200), browserOrigin);
     }
-    if (url.pathname !== "/api/analyze" && url.pathname !== "/api/monitor" && url.pathname !== "/api/scan") {
-      return withCors(json3({ error: "not found" }, 404), browserOrigin);
+    if (url.pathname !== "/api/analyze" && url.pathname !== "/api/monitor" && url.pathname !== "/api/scan" && url.pathname !== "/api/pulse") {
+      return withCors(json4({ error: "not found" }, 404), browserOrigin);
     }
     if (!browserOrigin) {
       const expected = env.OPTIONGUARD_GATEWAY_SECRET?.trim();
       if (!expected) {
-        return json3({ error: "gateway secret is not configured" }, 503);
+        return json4({ error: "gateway secret is not configured" }, 503);
       }
       const supplied = request.headers.get("x-optionguard-gateway-secret") || "";
       if (supplied !== expected) {
-        return json3({ error: "unauthorized" }, 401);
+        return json4({ error: "unauthorized" }, 401);
       }
     }
-    const handler = url.pathname === "/api/monitor" ? createMonitorHandler(env) : url.pathname === "/api/scan" ? createScanHandler(env) : createAnalyzeHandler(env);
+    const handler = url.pathname === "/api/monitor" ? createMonitorHandler(env) : url.pathname === "/api/scan" ? createScanHandler(env) : url.pathname === "/api/pulse" ? createPulseHandler(env) : createAnalyzeHandler(env);
     return withCors(await handler(request), browserOrigin);
   }
 };
