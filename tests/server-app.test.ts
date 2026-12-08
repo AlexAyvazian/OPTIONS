@@ -42,7 +42,13 @@ describe("createAppRequestHandler",()=>{
     const cssResponse=await handler(new Request("https://optionguard.test/styles.css"));
     expect(cssResponse.status).toBe(200);
     expect(cssResponse.headers.get("content-type")).toContain("text/css");
-    expect(await cssResponse.text()).toContain(".decision-card");
+    const css=await cssResponse.text();
+    expect(css).toContain(".decision-card");
+    expect(css).toContain("-apple-system");
+    expect(css).toContain("backdrop-filter");
+    expect(css).toContain("linear-gradient");
+    expect(css).toContain("box-shadow");
+    expect(css).toContain(".glass-surface");
 
     const jsResponse=await handler(new Request("https://optionguard.test/app.js"));
     expect(jsResponse.status).toBe(200);
