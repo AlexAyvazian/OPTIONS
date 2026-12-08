@@ -1,1 +1,2 @@
-export * from "./analyze.js";\nexport * from "./scan.js";\n
+export * from "./analyze.js";
+export * from "./scan.js";
