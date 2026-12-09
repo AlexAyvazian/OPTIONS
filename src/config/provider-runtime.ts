@@ -71,6 +71,10 @@ export function createProviderRuntime(
 ):ProviderRuntime{
   const clients:EvidenceSnapshotClients={};
   const status:ProviderStatus[]=[];
+  const rawFetch=options.fetchImpl??globalThis.fetch;
+  const fetchImpl:FetchLike=options.fetchImpl
+    ?options.fetchImpl
+    :(input,init)=>Reflect.apply(rawFetch,globalThis,[input,init]);
 
   const marketData=firstValue(env,["MARKETDATA_TOKEN","MARKETDATA_API_KEY"]);
   status.push(keyedStatus(
@@ -81,7 +85,7 @@ export function createProviderRuntime(
   ));
   if(marketData){
     clients.marketData=createMarketDataClient({
-      token:marketData,fetchImpl:options.fetchImpl,now:options.now,
+      token:marketData,fetchImpl,now:options.now,
     });
   }
 
@@ -94,7 +98,7 @@ export function createProviderRuntime(
   ));
   if(twelveData){
     clients.twelveData=createTwelveDataClient({
-      apiKey:twelveData,fetchImpl:options.fetchImpl,now:options.now,
+      apiKey:twelveData,fetchImpl,now:options.now,
     });
   }
 
@@ -102,7 +106,7 @@ export function createProviderRuntime(
   status.push(keyedStatus("finnhub","Finnhub","FINNHUB_API_KEY",Boolean(finnhub)));
   if(finnhub){
     clients.finnhub=createFinnhubClient({
-      apiKey:finnhub,fetchImpl:options.fetchImpl,now:options.now,
+      apiKey:finnhub,fetchImpl,now:options.now,
     });
   }
 
@@ -115,7 +119,7 @@ export function createProviderRuntime(
   ));
   if(newsToken){
     clients.theNewsApi=createTheNewsApiClient({
-      apiToken:newsToken,fetchImpl:options.fetchImpl,now:options.now,
+      apiToken:newsToken,fetchImpl,now:options.now,
     });
   }
 
@@ -123,7 +127,7 @@ export function createProviderRuntime(
   status.push(keyedStatus("currents","Currents","CURRENTS_API_KEY",Boolean(currents)));
   if(currents){
     clients.currents=createCurrentsClient({
-      apiKey:currents,fetchImpl:options.fetchImpl,now:options.now,
+      apiKey:currents,fetchImpl,now:options.now,
     });
   }
 
@@ -144,12 +148,12 @@ export function createProviderRuntime(
   });
 
   if(publicFeedsEnabled){
-    clients.gdelt=createGdeltClient({fetchImpl:options.fetchImpl,now:options.now});
+    clients.gdelt=createGdeltClient({fetchImpl,now:options.now});
     clients.truthSocial=createTruthSocialClient({
-      fetchImpl:options.fetchImpl,now:options.now,
+      fetchImpl,now:options.now,
     });
     clients.bargoCongress=createBargoCongressClient({
-      fetchImpl:options.fetchImpl,now:options.now,
+      fetchImpl,now:options.now,
     });
   }
 
@@ -157,7 +161,7 @@ export function createProviderRuntime(
   status.push(keyedStatus("fred","FRED","FRED_API_KEY",Boolean(fred)));
   if(fred){
     clients.fred=createFredClient({
-      apiKey:fred,fetchImpl:options.fetchImpl,now:options.now,
+      apiKey:fred,fetchImpl,now:options.now,
     });
   }
 
@@ -165,7 +169,7 @@ export function createProviderRuntime(
   status.push(keyedStatus("sec","SEC EDGAR","SEC_USER_AGENT",Boolean(secUserAgent)));
   if(secUserAgent){
     clients.sec=createSecClient({
-      userAgent:secUserAgent,fetchImpl:options.fetchImpl,now:options.now,
+      userAgent:secUserAgent,fetchImpl,now:options.now,
     });
   }
 
