@@ -2,8 +2,8 @@ import { useState } from "react";
 import { createRoot } from "react-dom/client";
 import "@xyflow/react/dist/style.css";
 import "./styles.css";
-import { LandingExperience } from "./LandingExperience";
-import { IntelligenceWall } from "./IntelligenceWall";
+import { LandingExperience } from "./LandingExperience.js";
+import { IntelligenceWall } from "./IntelligenceWall.js";
 
 function App(){
   const [entered,setEntered]=useState(false);
