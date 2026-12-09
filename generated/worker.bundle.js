@@ -4612,17 +4612,19 @@ async function alpaca(key, fetchImpl, _now, env) {
 }
 async function coinMarketCap(key, fetchImpl) {
   const url = new URL("https://pro-api.coinmarketcap.com/v3/cryptocurrency/quotes/latest");
-  url.searchParams.set("symbol", "BTC,ETH,SOL");
+  url.searchParams.set("id", "1,1027,5426");
   url.searchParams.set("convert", "USD");
   const raw = objectValue(await jsonRequest("CoinMarketCap", fetchImpl, url, {
     headers: { Accept: "application/json", "X-CMC_PRO_API_KEY": key }
   }));
-  const data = objectValue(raw?.data) ?? {};
-  return Object.entries(data).flatMap(([symbol, value2]) => {
-    const row = objectValue(value2);
-    const usd = objectValue(objectValue(row?.quote)?.USD);
+  const rows3 = Array.isArray(raw?.data) ? raw.data : [];
+  const items = rows3.map(objectValue).filter(Boolean).flatMap((row) => {
+    if (numberValue(row?.is_active) === 0) return [];
+    const symbol = textValue(row?.symbol);
+    const quotes = Array.isArray(row?.quote) ? row.quote : [];
+    const usd = quotes.map(objectValue).find((quote) => textValue(quote?.symbol) === "USD") ?? null;
     const price = numberValue(usd?.price);
-    if (price == null) return [];
+    if (!symbol || price == null) return [];
     const item = {
       source: "CoinMarketCap",
       kind: "crypto",
@@ -4631,28 +4633,30 @@ async function coinMarketCap(key, fetchImpl) {
       value: price,
       unit: "USD",
       changePct: numberValue(usd?.percent_change_24h),
-      publishedAt: textValue(usd?.last_updated)
+      publishedAt: textValue(usd?.last_updated) ?? textValue(row?.last_updated)
     };
     return [item];
   });
+  if (items.length === 0) throw new Error("CoinMarketCap returned no usable USD quotes");
+  return items;
 }
 async function fmp(key, fetchImpl) {
-  const url = new URL("https://financialmodelingprep.com/stable/batch-index-quotes");
-  url.searchParams.set("short", "false");
+  const url = new URL("https://financialmodelingprep.com/stable/quote");
+  url.searchParams.set("symbol", "SPY");
   url.searchParams.set("apikey", key);
   const raw = await jsonRequest("FMP", fetchImpl, url);
   const rows3 = Array.isArray(raw) ? raw : [];
-  const wanted = /* @__PURE__ */ new Set(["^GSPC", "^NDX", "^DJI", "^RUT", "^VIX"]);
-  return rows3.map(objectValue).filter(Boolean).flatMap((row) => {
+  const items = rows3.map(objectValue).filter(Boolean).flatMap((row) => {
     const symbol = textValue(row?.symbol);
-    if (!symbol || !wanted.has(symbol)) return [];
+    const price = numberValue(row?.price);
+    if (!symbol || price == null) return [];
     const timestamp2 = numberValue(row?.timestamp);
     const item = {
       source: "Financial Modeling Prep",
       kind: "market",
       label: textValue(row?.name) ?? symbol,
       symbol,
-      value: numberValue(row?.price),
+      value: price,
       unit: "USD",
       changePct: numberValue(row?.changePercentage),
       detail: textValue(row?.exchange),
@@ -4660,6 +4664,8 @@ async function fmp(key, fetchImpl) {
     };
     return [item];
   });
+  if (items.length === 0) throw new Error("FMP returned no usable quote");
+  return items;
 }
 async function gnews(key, fetchImpl) {
   const url = new URL("https://gnews.io/api/v4/search");
@@ -4860,21 +4866,32 @@ async function openFda(key, fetchImpl) {
 }
 async function alphaVantage(key, fetchImpl) {
   const url = new URL("https://www.alphavantage.co/query");
-  url.searchParams.set("function", "GLOBAL_QUOTE");
+  url.searchParams.set("function", "TIME_SERIES_DAILY");
   url.searchParams.set("symbol", "SPY");
+  url.searchParams.set("outputsize", "compact");
   url.searchParams.set("apikey", key);
   const raw = objectValue(await jsonRequest("Alpha Vantage", fetchImpl, url));
-  const quote = objectValue(raw?.["Global Quote"]);
-  if (!quote) return [];
+  const series = objectValue(raw?.["Time Series (Daily)"]);
+  if (!series) throw new Error("Alpha Vantage returned no daily time series");
+  const latestDate2 = Object.keys(series).sort().at(-1);
+  const row = latestDate2 ? objectValue(series[latestDate2]) : null;
+  const close = numberValue(row?.["4. close"]);
+  if (!latestDate2 || close == null) throw new Error("Alpha Vantage returned no usable daily close");
+  const dates = Object.keys(series).sort();
+  const previousDate = dates.length > 1 ? dates.at(-2) : null;
+  const previousRow = previousDate ? objectValue(series[previousDate]) : null;
+  const previousClose = numberValue(previousRow?.["4. close"]);
+  const changePct = previousClose != null && previousClose !== 0 ? (close - previousClose) / previousClose * 100 : null;
   return [{
     source: "Alpha Vantage",
     kind: "market",
     label: "SPY daily reference",
     symbol: "SPY",
-    value: numberValue(quote["05. price"]),
+    value: close,
     unit: "USD",
-    changePct: numberValue(String(quote["10. change percent"] ?? "").replace("%", "")),
-    detail: textValue(quote["07. latest trading day"])
+    changePct,
+    detail: latestDate2 + " daily close",
+    publishedAt: latestDate2 + "T00:00:00.000Z"
   }];
 }
 async function metals(key, fetchImpl) {
@@ -4909,15 +4926,15 @@ async function metals(key, fetchImpl) {
   });
 }
 async function mediaStack(key, fetchImpl) {
-  const url = new URL("https://api.apilayer.net/mediastack/v1/news");
+  const url = new URL("https://api.mediastack.com/news");
   url.searchParams.set("access_key", key);
   url.searchParams.set("keywords", "stock market,Federal Reserve,tariffs");
-  url.searchParams.set("countries", "us");
-  url.searchParams.set("languages", "en");
+  url.searchParams.set("country", "us");
+  url.searchParams.set("language", "en");
   url.searchParams.set("limit", "10");
   const raw = objectValue(await jsonRequest("Mediastack", fetchImpl, url));
   const rows3 = Array.isArray(raw?.data) ? raw.data : [];
-  return rows3.map(objectValue).filter(Boolean).map((row) => ({
+  const items = rows3.map(objectValue).filter(Boolean).map((row) => ({
     source: "Mediastack",
     kind: "news",
     label: textValue(row?.title) ?? "Market headline",
@@ -4925,6 +4942,8 @@ async function mediaStack(key, fetchImpl) {
     publishedAt: textValue(row?.published_at),
     url: textValue(row?.url)
   }));
+  if (items.length === 0) throw new Error("Mediastack returned no usable articles");
+  return items;
 }
 var SOURCES = [
   {
