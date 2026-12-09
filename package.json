@@ -6,7 +6,7 @@
   "scripts": {
     "dev:frontend": "vite --host 0.0.0.0",
     "build:frontend": "vite build",
-    "test": "vitest run",
+    "test": "npm run build:frontend && vitest run",
     "typecheck": "tsc --noEmit",
     "build": "npm run build:frontend && tsc -p tsconfig.build.json",
     "start": "node dist/server/node.js"
