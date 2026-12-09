@@ -34,7 +34,8 @@
     "react-day-picker": "^9.11.0",
     "tw-animate-css": "^1.3.8",
     "@tabler/icons-react": "3.56.0",
-    "react-tweet": "^3.3.0"
+    "react-tweet": "^3.3.0",
+    "next": "16.4.6"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

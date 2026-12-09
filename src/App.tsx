@@ -1,117 +1,120 @@
 "use client";
 
-import type { GlowHoverItem } from "@repo/smoothui/components/glow-hover-card";
-import GlowHover from "@repo/smoothui/components/glow-hover-card";
+import BorderBeam from "@repo/smoothui/components/border-beam";
+import Image from "next/image";
+import { useState } from "react";
+import { DemoOptionButton, DemoOptionsPanel } from "./demo-options";
+import { GALLERY_ART } from "./shared/gallery-art";
 
-export default function GlowHoverCardDemo() {
-  const items: GlowHoverItem[] = [
-    {
-      // No theme - will use brand color
-      element: (
-        <div className="grid min-w-[200px] max-w-[280px] flex-1 grid-rows-[auto_auto_1fr] items-start gap-4 rounded-2xl border border-foreground/20 bg-background p-5 text-foreground">
-          <div>
-            <h2 className="mb-2 font-semibold text-sm">Design System</h2>
-            <p className="text-muted-foreground text-xs leading-relaxed">
-              Build beautiful interfaces with our comprehensive design system
-            </p>
-          </div>
-          <ul className="space-y-1.5 text-xs leading-relaxed">
-            <li className="flex items-start gap-1.5">
-              <span className="mt-0.5 shrink-0">✓</span>
-              <span>Component library</span>
-            </li>
-            <li className="flex items-start gap-1.5">
-              <span className="mt-0.5 shrink-0">✓</span>
-              <span>Color palette</span>
-            </li>
-            <li className="flex items-start gap-1.5">
-              <span className="mt-0.5 shrink-0">✓</span>
-              <span>Typography scale</span>
-            </li>
-          </ul>
-          <div className="mt-4 self-end">
-            <div className="rounded-lg bg-brand px-4 py-2 text-center font-semibold text-sm text-white">
-              Explore
-            </div>
-          </div>
-        </div>
-      ),
-      id: "design",
-    },
-    {
-      // No theme - will use brand color
-      element: (
-        <div className="grid min-w-[200px] max-w-[280px] flex-1 grid-rows-[auto_auto_1fr] items-start gap-4 rounded-2xl border border-foreground/20 bg-background p-5 text-foreground">
-          <div>
-            <h2 className="mb-2 font-semibold text-sm">Components</h2>
-            <p className="text-muted-foreground text-xs leading-relaxed">
-              Pre-built components ready to use in your next project
-            </p>
-          </div>
-          <ul className="space-y-1.5 text-xs leading-relaxed">
-            <li className="flex items-start gap-1.5">
-              <span className="mt-0.5 shrink-0">✓</span>
-              <span>40+ components</span>
-            </li>
-            <li className="flex items-start gap-1.5">
-              <span className="mt-0.5 shrink-0">✓</span>
-              <span>Fully customizable</span>
-            </li>
-            <li className="flex items-start gap-1.5">
-              <span className="mt-0.5 shrink-0">✓</span>
-              <span>TypeScript support</span>
-            </li>
-          </ul>
-          <div className="mt-4 self-end">
-            <div className="rounded-lg bg-brand px-4 py-2 text-center font-semibold text-sm text-white">
-              View All
-            </div>
-          </div>
-        </div>
-      ),
-      id: "components",
-    },
-    {
-      // No theme - will use brand color
-      element: (
-        <div className="grid min-w-[200px] max-w-[280px] flex-1 grid-rows-[auto_auto_1fr] items-start gap-4 rounded-2xl border border-foreground/20 bg-background p-5 text-foreground">
-          <div>
-            <h2 className="mb-2 font-semibold text-sm">Animations</h2>
-            <p className="text-muted-foreground text-xs leading-relaxed">
-              Smooth, performant animations powered by Framer Motion
-            </p>
-          </div>
-          <ul className="space-y-1.5 text-xs leading-relaxed">
-            <li className="flex items-start gap-1.5">
-              <span className="mt-0.5 shrink-0">✓</span>
-              <span>GPU accelerated</span>
-            </li>
-            <li className="flex items-start gap-1.5">
-              <span className="mt-0.5 shrink-0">✓</span>
-              <span>Accessible</span>
-            </li>
-            <li className="flex items-start gap-1.5">
-              <span className="mt-0.5 shrink-0">✓</span>
-              <span>Spring physics</span>
-            </li>
-          </ul>
-          <div className="mt-4 self-end">
-            <div className="rounded-lg bg-brand px-4 py-2 text-center font-semibold text-sm text-white">
-              Learn More
-            </div>
-          </div>
-        </div>
-      ),
-      id: "animations",
-    },
-  ];
+const BeamArt = () => (
+  <div className="relative aspect-[16/9] w-56 overflow-hidden rounded-[inherit]">
+    <Image
+      {...GALLERY_ART.terraces}
+      className="object-cover"
+      fill
+      sizes="224px"
+      unoptimized
+    />
+  </div>
+);
+
+const beamInner =
+  "flex min-h-[120px] min-w-[180px] items-center justify-center p-6";
+
+const TightCornersDemo = () => (
+  <div className="flex items-center justify-center p-8">
+    <BorderBeam className="bg-background" duration={5} radius={6} size={84}>
+      <BeamArt />
+    </BorderBeam>
+  </div>
+);
+
+const PillDemo = () => (
+  <div className="flex items-center justify-center p-8">
+    <BorderBeam
+      borderWidth={1.5}
+      className="bg-background"
+      duration={4.5}
+      radius={999}
+    >
+      <div className={beamInner} />
+    </BorderBeam>
+  </div>
+);
+
+const SquircleDemo = () => (
+  <div className="flex items-center justify-center p-8">
+    <BorderBeam duration={6} radius="squircle" size={92}>
+      <div className={beamInner} />
+    </BorderBeam>
+  </div>
+);
+
+const TwoBeamsDemo = () => (
+  <div className="flex items-center justify-center p-8">
+    <BorderBeam
+      beams={2}
+      borderWidth={2}
+      className="bg-background"
+      duration={7}
+      radius={20}
+      size={76}
+    >
+      <div className={beamInner} />
+    </BorderBeam>
+  </div>
+);
+
+const CustomColorsDemo = () => (
+  <div className="flex items-center justify-center p-8">
+    <BorderBeam
+      borderWidth={1.5}
+      className="bg-background"
+      colorFrom="var(--color-amber)"
+      colorTo="var(--color-green)"
+      duration={5.5}
+      radius={20}
+      size={96}
+    >
+      <div className={beamInner} />
+    </BorderBeam>
+  </div>
+);
+
+const ReverseDemo = () => {
+  const [isActive, setIsActive] = useState(true);
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-8">
-      <GlowHover
-        className="flex flex-wrap gap-6 md:gap-8 lg:gap-10"
-        items={items}
-      />
+    <div className="flex items-center justify-center p-8">
+      <BorderBeam
+        active={isActive}
+        className="bg-background"
+        duration={4}
+        pauseOnHover
+        radius={20}
+        reverse
+      >
+        <BeamArt />
+      </BorderBeam>
+      <DemoOptionsPanel>
+        <DemoOptionButton onClick={() => setIsActive((value) => !value)}>
+          {isActive ? "Pause beam" : "Resume beam"}
+        </DemoOptionButton>
+      </DemoOptionsPanel>
     </div>
   );
+};
+
+export const demoScenes = {
+  "Custom Colors": CustomColorsDemo,
+  Features: TightCornersDemo,
+  Pill: PillDemo,
+  Reverse: ReverseDemo,
+  Squircle: SquircleDemo,
+  "Tight Corners": TightCornersDemo,
+  "Two Beams": TwoBeamsDemo,
+};
+
+export default function BorderBeamDemo() {
+  return <TightCornersDemo />;
 }

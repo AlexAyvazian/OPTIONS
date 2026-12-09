@@ -19,6 +19,7 @@ export default defineConfig({
       "@docs/hooks/use-outside-press":path.resolve(__dirname,"./src/docs-hooks/use-outside-press.ts"),
       "@repo/smoothui/components/content-skeleton":path.resolve(__dirname,"./src/components/smoothui/content-skeleton/index.tsx"),
       "@repo/smoothui/components/glow-hover-card":path.resolve(__dirname,"./src/components/smoothui/glow-hover-card/index.tsx"),
+      "@repo/smoothui/components/border-beam":path.resolve(__dirname,"./src/components/smoothui/border-beam/index.tsx"),
       "@repo/smoothui/components":path.resolve(__dirname,"./src/components/smoothui/tweet-card/index.tsx"),
       "@repo/smoothui-utils":path.resolve(__dirname,"./src/smoothui-utils/index.ts"),
     },
