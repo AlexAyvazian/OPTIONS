@@ -14,16 +14,20 @@ import {
   type ColumnDef,
   type SortingState,
 } from "@tanstack/react-table";
-import {
-  Background,
-  Controls,
-  ReactFlow,
-  type Edge,
-  type Node,
-} from "@xyflow/react";
 import * as echarts from "echarts";
 import { apiUrl } from "./api.js";
 import { ExtendedIntelligencePanels } from "./ExtendedIntelligencePanels.js";
+import {
+  ReadyAnimatedFeed,
+  ReadyBentoGrid,
+  ReadyDock,
+  ReadyNetwork,
+  ReadyNumber,
+  ReadyPanel,
+  ReadyPinnedSignals,
+  ReadyStatusIsland,
+  ReadyTicker,
+} from "./ReadyWallComponents.js";
 import {
   CandlestickSeries,
   ColorType,
@@ -327,57 +331,10 @@ function LiveDot({ok=true}:{ok?:boolean}){
   return <span className={`live-dot ${ok?"is-ok":"is-error"}`} aria-hidden="true"/>;
 }
 
-function Panel({
-  title,
-  eyebrow,
-  children,
-  className="",
-  status,
-}:{
-  title:string;
-  eyebrow?:string;
-  children:ReactNode;
-  className?:string;
-  status?:React.ReactNode;
-}){
-  return (
-    <section className={`intel-panel ${className}`}>
-      <header className="intel-panel-head">
-        <div>
-          {eyebrow&&<div className="intel-eyebrow">{eyebrow}</div>}
-          <h2>{title}</h2>
-        </div>
-        {status&&<div className="intel-panel-status">{status}</div>}
-      </header>
-      <div className="intel-panel-body">{children}</div>
-    </section>
-  );
-}
+const Panel=ReadyPanel;
 
 function TickerRail({items}:{items:ScanItem[]}){
-  if(items.length===0){
-    return (
-      <div className="ticker-rail is-loading">
-        {Array.from({length:10},(_,index)=><span key={index} className="ticker-skeleton"/>)}
-      </div>
-    );
-  }
-  return (
-    <div className="ticker-rail" aria-label="Live market scanner ticker">
-      <div className="ticker-track">
-        {[...items,...items].map((item,index)=>(
-          <div className="ticker-item" key={`${item.symbol}-${index}`}>
-            <span className="ticker-symbol">{item.symbol}</span>
-            <span className="ticker-price">{formatNumber(item.price)}</span>
-            <span className={`ticker-change ${directionClass(item.direction)}`}>
-              {formatSigned(item.changePct)}
-            </span>
-            <span className={`signal-pip ${directionClass(item.direction)}`}>{item.score}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  );
+  return <ReadyTicker items={items}/>;
 }
 
 function ScannerTable({
@@ -635,205 +592,69 @@ function LiveTrace({
 }
 
 function NetworkGraph({network}:{network:PulseResponse["network"]|null}){
-  const graph=useMemo(()=>{
-    const allNodes=network?.nodes??[];
-    const allEdges=network?.edges??[];
-    const byId=new Map(allNodes.map((node)=>[node.id,node]));
-
-    const socialEvents=allNodes
-      .filter((node)=>node.type==="event"&&node.group==="social")
-      .slice(0,3);
-    const governmentEvents=allNodes
-      .filter((node)=>node.type==="event"&&node.group==="government")
-      .slice(0,Math.max(0,8-socialEvents.length));
-    const events=[...socialEvents,...governmentEvents];
-    const eventIds=new Set(events.map((node)=>node.id));
-
-    const sourceIds:string[]=[];
-    for(const edge of allEdges){
-      if(!eventIds.has(edge.target))continue;
-      const node=byId.get(edge.source);
-      if(node?.type==="source"&&!sourceIds.includes(node.id))sourceIds.push(node.id);
-      if(sourceIds.length>=3)break;
-    }
-
-    const topicIds:string[]=[];
-    for(const edge of allEdges){
-      if(!eventIds.has(edge.source))continue;
-      const node=byId.get(edge.target);
-      if(node?.type==="topic"&&!topicIds.includes(node.id))topicIds.push(node.id);
-      if(topicIds.length>=7)break;
-    }
-
-    const topicSet=new Set(topicIds);
-    const assetIds:string[]=[];
-    for(const edge of allEdges){
-      if(!topicSet.has(edge.source))continue;
-      const node=byId.get(edge.target);
-      if(node?.type==="asset"&&!assetIds.includes(node.id))assetIds.push(node.id);
-      if(assetIds.length>=10)break;
-    }
-
-    const selectedIds=new Set([
-      ...sourceIds,
-      ...events.map((node)=>node.id),
-      ...topicIds,
-      ...assetIds,
-    ]);
-    const inputNodes=allNodes.filter((node)=>selectedIds.has(node.id));
-
-    const groups:Record<PulseNode["type"],PulseNode[]>={
-      source:[],event:[],topic:[],asset:[],
-    };
-    inputNodes.forEach((node)=>groups[node.type].push(node));
-
-    const columns:Record<PulseNode["type"],number>={
-      source:36,event:230,topic:500,asset:700,
-    };
-
-    const nodes:Node[]=inputNodes.map((node)=>{
-      const list=groups[node.type];
-      const index=list.findIndex((candidate)=>candidate.id===node.id);
-      const gap=Math.min(70,Math.max(42,390/Math.max(list.length,1)));
-      const y=26+index*gap;
-      return {
-        id:node.id,
-        position:{x:columns[node.type],y},
-        data:{label:node.label},
-        type:"default",
-        style:{
-          width:node.type==="source"
-            ?150
-            :node.type==="event"
-              ?230
-              :node.type==="topic"
-                ?145
-                :92,
-          borderRadius:node.type==="asset"?999:9,
-          border:node.group==="social"
-            ?"1px solid rgba(181,146,255,.58)"
-            :"1px solid rgba(255,255,255,.20)",
-          background:node.type==="asset"
-            ?"rgba(255,255,255,.09)"
-            :node.group==="social"
-              ?"rgba(90,58,136,.27)"
-              :"rgba(255,255,255,.052)",
-          color:"#f8f8fa",
-          fontSize:node.type==="event"?9:10,
-          lineHeight:1.28,
-          padding:node.type==="event"?"7px 8px":"7px 9px",
-          boxShadow:"0 7px 24px rgba(0,0,0,.24)",
-        },
-      };
-    });
-
-    const edges:Edge[]=allEdges
-      .filter((edge)=>selectedIds.has(edge.source)&&selectedIds.has(edge.target))
-      .slice(0,44)
-      .map((edge,index)=>({
-        id:`${edge.source}->${edge.target}-${index}`,
-        source:edge.source,
-        target:edge.target,
-        animated:edge.kind==="asset",
-        style:{
-          stroke:edge.kind==="asset"
-            ?"rgba(255,255,255,.32)"
-            :"rgba(255,255,255,.22)",
-          strokeWidth:edge.kind==="asset"?1.2:1,
-        },
-      }));
-
-    return {nodes,edges,knownCount:allNodes.length};
-  },[network]);
-
-  return (
-    <div className="network-graph">
-      {graph.nodes.length>0?(
-        <>
-          <div className="network-focus-count">
-            FOCUS {graph.nodes.length} / KNOWN {graph.knownCount}
-          </div>
-          <ReactFlow
-            nodes={graph.nodes}
-            edges={graph.edges}
-            fitView
-            fitViewOptions={{padding:0.08,minZoom:0.55,maxZoom:1.15}}
-            nodesDraggable
-            nodesConnectable={false}
-            elementsSelectable
-            minZoom={0.45}
-            maxZoom={1.7}
-            proOptions={{hideAttribution:true}}
-          >
-            <Background color="rgba(255,255,255,.065)" gap={24} size={1}/>
-            <Controls showInteractive={false}/>
-          </ReactFlow>
-        </>
-      ):(
-        <div className="panel-empty">Relationship engine is waiting for the first catalyst graph…</div>
-      )}
-    </div>
-  );
+  return <ReadyNetwork nodes={network?.nodes??[]}/>;
 }
 
 function GovernmentFeed({items}:{items:PulseGovernmentItem[]}){
-  return (
-    <div className="intel-feed">
-      {items.slice(0,10).map((item,index)=>(
-        <article className="feed-row" key={`${item.source}-${item.title}-${index}`}>
-          <div className="feed-meta">
-            <span>{item.source}</span>
-            <time>{item.publishedAt?new Date(item.publishedAt).toLocaleTimeString([],{
-              hour:"2-digit",minute:"2-digit",
-            }):"LIVE"}</time>
+  const rows=items.slice(0,12).map((item,index)=>({
+    id:item.source+"-"+item.title+"-"+index,
+    content:(
+      <article className="ready-feed-card">
+        <div className="feed-meta">
+          <span>{item.source}</span>
+          <time>{item.publishedAt?new Date(item.publishedAt).toLocaleTimeString([],{
+            hour:"2-digit",minute:"2-digit",
+          }):"LIVE"}</time>
+        </div>
+        <h3>{item.title}</h3>
+        {item.affectedAssets.length>0&&(
+          <div className="asset-tags">
+            {item.affectedAssets.slice(0,8).map((asset)=><span key={asset}>{asset}</span>)}
           </div>
-          <h3>{item.title}</h3>
-          {item.affectedAssets.length>0&&(
-            <div className="asset-tags">
-              {item.affectedAssets.slice(0,8).map((asset)=><span key={asset}>{asset}</span>)}
-            </div>
-          )}
-        </article>
-      ))}
-      {items.length===0&&<div className="panel-empty">Monitoring official government feeds…</div>}
-    </div>
-  );
+        )}
+      </article>
+    ),
+  }));
+  return rows.length
+    ?<ReadyAnimatedFeed items={rows} maxVisible={8}/>
+    :<div className="panel-empty">Monitoring official government feeds…</div>;
 }
 
 function SocialFeed({events}:{events:PulseResponse["social"]["events"]}){
-  return (
-    <div className="intel-feed">
-      {events.slice(0,10).map((event,index)=>(
-        <article className="feed-row social-row" key={`${event.source}-${index}`}>
-          <div className="feed-meta">
-            <span>
-              {event.authorHandle?`@${event.authorHandle}`:event.source}
-              <small className="social-source-label"> · {event.source}</small>
-            </span>
-            <span className="social-feed-actions">
-              {event.publishedAt&&(
-                <time>{new Date(event.publishedAt).toLocaleTimeString([],{
-                  hour:"2-digit",
-                  minute:"2-digit",
-                })}</time>
-              )}
-              {event.url&&(
-                <a href={event.url} target="_blank" rel="noreferrer">SOURCE ↗</a>
-              )}
-              <em className={`severity severity-${event.severity}`}>{event.severity}</em>
-            </span>
+  const rows=events.slice(0,12).map((event,index)=>({
+    id:event.source+"-"+index,
+    content:(
+      <article className="ready-feed-card social-row">
+        <div className="feed-meta">
+          <span>
+            {event.authorHandle?`@${event.authorHandle}`:event.source}
+            <small className="social-source-label"> · {event.source}</small>
+          </span>
+          <span className="social-feed-actions">
+            {event.publishedAt&&(
+              <time>{new Date(event.publishedAt).toLocaleTimeString([],{
+                hour:"2-digit",
+                minute:"2-digit",
+              })}</time>
+            )}
+            {event.url&&(
+              <a href={event.url} target="_blank" rel="noreferrer">SOURCE ↗</a>
+            )}
+            <em className={`severity severity-${event.severity}`}>{event.severity}</em>
+          </span>
+        </div>
+        <p>{event.rawText}</p>
+        {event.affectedAssets.length>0&&(
+          <div className="asset-tags">
+            {event.affectedAssets.slice(0,8).map((asset)=><span key={asset}>{asset}</span>)}
           </div>
-          <p>{event.rawText}</p>
-          {event.affectedAssets.length>0&&(
-            <div className="asset-tags">
-              {event.affectedAssets.slice(0,8).map((asset)=><span key={asset}>{asset}</span>)}
-            </div>
-          )}
-        </article>
-      ))}
-      {events.length===0&&<div className="panel-empty">Monitoring public social signals…</div>}
-    </div>
-  );
+        )}
+      </article>
+    ),
+  }));
+  return rows.length
+    ?<ReadyAnimatedFeed items={rows} maxVisible={8}/>
+    :<div className="panel-empty">Monitoring public social signals…</div>;
 }
 
 const clockZones=[
@@ -1006,28 +827,39 @@ export function IntelligenceWall({active}:{active:boolean}){
             <small>LIVE MARKET INTELLIGENCE WALL</small>
           </div>
         </div>
-        <div className="wall-health">
-          <span><LiveDot ok={wallStatus}/>SYSTEM {wallStatus?"LIVE":"CONNECTING"}</span>
-          <span><LiveDot ok={!scan.error}/>MARKET FEED</span>
-          <span><LiveDot ok={!pulse.error}/>CATALYST FEED</span>
-          <span className="provider-count">CORE {configuredProviders}/{totalProviders||"—"}</span>
-          <time>{freshTime?new Date(freshTime).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"SYNCING"}</time>
-        </div>
+        <ReadyStatusIsland
+          systemLive={wallStatus}
+          marketOk={!scan.error}
+          catalystOk={!pulse.error}
+          providerCount={configuredProviders}
+          totalProviders={totalProviders}
+          time={freshTime?new Date(freshTime).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"SYNCING"}
+        />
       </header>
 
       <TickerRail items={items.slice(0,14)}/>
 
-      <div className="intel-grid">
+      <ReadyBentoGrid className="intel-grid">
         <Panel
+          id="scanner"
           className="panel-scanner"
           eyebrow="AUTONOMOUS DISCOVERY"
           title="Market Scanner"
           status={<span><LiveDot ok={!scan.error}/>{scan.data?.result.source??"CONNECTING"}</span>}
         >
-          <ScannerTable items={items} onFocus={setManualFocus} focusSymbol={focusSymbol}/>
+          <div className="ready-scanner-composition">
+            <div className="ready-scanner-table">
+              <ScannerTable items={items} onFocus={setManualFocus} focusSymbol={focusSymbol}/>
+            </div>
+            <aside className="ready-priority-queue">
+              <div className="ready-priority-title">PRIORITY QUEUE</div>
+              <ReadyPinnedSignals items={items}/>
+            </aside>
+          </div>
         </Panel>
 
         <Panel
+          id="signals"
           className="panel-signal"
           eyebrow="CROSS-MARKET"
           title="Signal Pressure"
@@ -1037,6 +869,7 @@ export function IntelligenceWall({active}:{active:boolean}){
         </Panel>
 
         <Panel
+          id="chart"
           className="panel-trace"
           eyebrow="LIVE PRICE"
           title={focusSymbol?`${focusSymbol} Trace`:"Priority Asset"}
@@ -1050,6 +883,7 @@ export function IntelligenceWall({active}:{active:boolean}){
         </Panel>
 
         <Panel
+          id="network"
           className="panel-network"
           eyebrow="RELATIONSHIP ENGINE"
           title="Catalyst Network"
@@ -1059,6 +893,7 @@ export function IntelligenceWall({active}:{active:boolean}){
         </Panel>
 
         <Panel
+          id="government"
           className="panel-government"
           eyebrow="OFFICIAL SOURCES"
           title="Government Intelligence"
@@ -1068,6 +903,7 @@ export function IntelligenceWall({active}:{active:boolean}){
         </Panel>
 
         <Panel
+          id="social"
           className="panel-social"
           eyebrow="PUBLIC SIGNALS"
           title="Social Catalyst Monitor"
@@ -1095,7 +931,7 @@ export function IntelligenceWall({active}:{active:boolean}){
             {futures.map((item)=>(
               <button key={item.symbol} onClick={()=>setManualFocus(item.symbol)} className={directionClass(item.direction)}>
                 <span>{item.symbol}</span>
-                <strong>{formatNumber(item.price)}</strong>
+                <strong><ReadyNumber value={item.price} decimals={2}/></strong>
                 <em>{formatSigned(item.changePct)}</em>
                 <small>{item.score} SIGNAL</small>
               </button>
@@ -1105,15 +941,17 @@ export function IntelligenceWall({active}:{active:boolean}){
         </Panel>
 
         <Panel
+          id="sessions"
           className="panel-clocks"
           eyebrow="GLOBAL SESSIONS"
           title="World Clocks"
         >
           <WorldClocks/>
         </Panel>
-      </div>
+      </ReadyBentoGrid>
 
       <ExtendedIntelligencePanels/>
+      <ReadyDock/>
 
       <footer className="wall-footer">
         <span>LIVE DATA AUTO-REFRESH · NO MANUAL PROMPT REQUIRED</span>
