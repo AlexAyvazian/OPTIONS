@@ -8,7 +8,7 @@ export default defineConfig({
   resolve:{
     alias:{
       "@/components/smoothui/lib/animation":path.resolve(__dirname,"./src/components/smoothui/lib/animation.ts"),
-      "@":path.resolve(__dirname,"./src/aceternity"),
+      "@":path.resolve(__dirname,"./src/magicui"),
       "@repo/smoothui/components/pinned-list":path.resolve(__dirname,"./src/components/smoothui/pinned-list/index.tsx"),
       "@repo/smoothui/components/glass-card":path.resolve(__dirname,"./src/components/smoothui/glass-card/index.tsx"),
       "@repo/smoothui/components/smooth-button":path.resolve(__dirname,"./src/components/smoothui/smooth-button/index.tsx"),
