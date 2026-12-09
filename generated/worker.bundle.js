@@ -763,14 +763,26 @@ function value(env, key) {
   const candidate = env[key]?.trim();
   return candidate ? candidate : void 0;
 }
+function firstValue(env, keys) {
+  for (const key of keys) {
+    const candidate = value(env, key);
+    if (candidate) return candidate;
+  }
+  return void 0;
+}
 function keyedStatus(id, name, envKey, configured) {
   return { id, name, configured, missing: configured ? [] : [envKey], access: "free-core" };
 }
 function createProviderRuntime(env, options = {}) {
   const clients = {};
   const status = [];
-  const marketData = value(env, "MARKETDATA_TOKEN");
-  status.push(keyedStatus("marketData", "MarketData.app", "MARKETDATA_TOKEN", Boolean(marketData)));
+  const marketData = firstValue(env, ["MARKETDATA_TOKEN", "MARKETDATA_API_KEY"]);
+  status.push(keyedStatus(
+    "marketData",
+    "MarketData.app",
+    "MARKETDATA_TOKEN",
+    Boolean(marketData)
+  ));
   if (marketData) {
     clients.marketData = createMarketDataClient({
       token: marketData,
@@ -778,8 +790,13 @@ function createProviderRuntime(env, options = {}) {
       now: options.now
     });
   }
-  const twelveData = value(env, "TWELVE_DATA_API_KEY");
-  status.push(keyedStatus("twelveData", "Twelve Data", "TWELVE_DATA_API_KEY", Boolean(twelveData)));
+  const twelveData = firstValue(env, ["TWELVE_DATA_API_KEY", "TWELVEDATA_API_KEY"]);
+  status.push(keyedStatus(
+    "twelveData",
+    "Twelve Data",
+    "TWELVE_DATA_API_KEY",
+    Boolean(twelveData)
+  ));
   if (twelveData) {
     clients.twelveData = createTwelveDataClient({
       apiKey: twelveData,
@@ -796,8 +813,13 @@ function createProviderRuntime(env, options = {}) {
       now: options.now
     });
   }
-  const newsToken = value(env, "THE_NEWS_API_TOKEN");
-  status.push(keyedStatus("theNewsApi", "The News API", "THE_NEWS_API_TOKEN", Boolean(newsToken)));
+  const newsToken = firstValue(env, ["THE_NEWS_API_TOKEN", "THENEWS_API_KEY"]);
+  status.push(keyedStatus(
+    "theNewsApi",
+    "The News API",
+    "THE_NEWS_API_TOKEN",
+    Boolean(newsToken)
+  ));
   if (newsToken) {
     clients.theNewsApi = createTheNewsApiClient({
       apiToken: newsToken,
@@ -1014,10 +1036,10 @@ function collectTimestampCandidates(value2, allowedKeys, candidates, seen) {
     return;
   }
   if (typeof value2 !== "object") return;
-  const objectValue = value2;
-  if (seen.has(objectValue)) return;
-  seen.add(objectValue);
-  for (const [key, child] of Object.entries(objectValue)) {
+  const objectValue2 = value2;
+  if (seen.has(objectValue2)) return;
+  seen.add(objectValue2);
+  for (const [key, child] of Object.entries(objectValue2)) {
     if (allowedKeys.has(key)) {
       const parsed = timestampToMs(child);
       if (parsed != null) candidates.push(parsed);
@@ -1115,8 +1137,8 @@ function rows2(evidence) {
   ) : [];
 }
 function finiteNonNegative(value2) {
-  const numberValue = typeof value2 === "number" ? value2 : typeof value2 === "string" && value2.trim() ? Number(value2) : 0;
-  return Number.isFinite(numberValue) && numberValue >= 0 ? numberValue : 0;
+  const numberValue2 = typeof value2 === "number" ? value2 : typeof value2 === "string" && value2.trim() ? Number(value2) : 0;
+  return Number.isFinite(numberValue2) && numberValue2 >= 0 ? numberValue2 : 0;
 }
 function analystDirection(consensus) {
   if (typeof consensus !== "string") return null;
@@ -4507,8 +4529,595 @@ function createPulseHandler(env, options = {}) {
   };
 }
 
+// src/providers/extended-wall.ts
+function envValue(env, key) {
+  const candidate = env[key]?.trim();
+  return candidate || void 0;
+}
+function firstEnv(env, keys) {
+  for (const key of keys) {
+    const candidate = envValue(env, key);
+    if (candidate) return candidate;
+  }
+  return void 0;
+}
+function numberValue(value2) {
+  if (typeof value2 === "number" && Number.isFinite(value2)) return value2;
+  if (typeof value2 === "string" && value2.trim()) {
+    const parsed = Number(value2.replaceAll(",", ""));
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+  return null;
+}
+function textValue(value2) {
+  return typeof value2 === "string" && value2.trim() ? value2.trim() : null;
+}
+function objectValue(value2) {
+  return value2 != null && typeof value2 === "object" && !Array.isArray(value2) ? value2 : null;
+}
+async function jsonRequest(source, fetchImpl, input, init) {
+  const response = await fetchImpl(input, init);
+  const text2 = await response.text();
+  let body = null;
+  if (text2) {
+    try {
+      body = JSON.parse(text2);
+    } catch {
+      body = text2;
+    }
+  }
+  if (!response.ok) {
+    const detail = typeof body === "string" ? body.slice(0, 180) : response.statusText;
+    throw new Error(source + " HTTP " + response.status + (detail ? ": " + detail : ""));
+  }
+  return body;
+}
+function latestSeriesPoint(series) {
+  const row = objectValue(series);
+  const data = Array.isArray(row?.data) ? row.data : [];
+  return data.map(objectValue).find(Boolean) ?? null;
+}
+async function alpaca(key, fetchImpl, _now, env) {
+  const secret = firstEnv(env, ["ALPACA_API_SECRET", "ALPACA_SECRET_KEY"]);
+  if (!secret) throw new Error("ALPACA_API_SECRET is not configured");
+  const url = new URL("https://data.alpaca.markets/v2/stocks/quotes/latest");
+  url.searchParams.set("symbols", "SPY,QQQ,DIA,IWM,NVDA,AAPL,MSFT");
+  url.searchParams.set("feed", "iex");
+  const raw = objectValue(await jsonRequest("Alpaca", fetchImpl, url, {
+    headers: {
+      Accept: "application/json",
+      "APCA-API-KEY-ID": key,
+      "APCA-API-SECRET-KEY": secret
+    }
+  }));
+  const quotes = objectValue(raw?.quotes) ?? {};
+  return Object.entries(quotes).flatMap(([symbol, value2]) => {
+    const quote = objectValue(value2);
+    if (!quote) return [];
+    const bid = numberValue(quote.bp);
+    const ask = numberValue(quote.ap);
+    const price = bid != null && ask != null ? (bid + ask) / 2 : ask ?? bid;
+    const item = {
+      source: "Alpaca IEX",
+      kind: "market",
+      label: symbol + " top of book",
+      symbol,
+      value: price,
+      unit: "USD",
+      detail: bid != null && ask != null ? "Bid " + bid + " \xB7 Ask " + ask : null,
+      publishedAt: textValue(quote.t)
+    };
+    return [item];
+  });
+}
+async function coinMarketCap(key, fetchImpl) {
+  const url = new URL("https://pro-api.coinmarketcap.com/v3/cryptocurrency/quotes/latest");
+  url.searchParams.set("symbol", "BTC,ETH,SOL");
+  url.searchParams.set("convert", "USD");
+  const raw = objectValue(await jsonRequest("CoinMarketCap", fetchImpl, url, {
+    headers: { Accept: "application/json", "X-CMC_PRO_API_KEY": key }
+  }));
+  const data = objectValue(raw?.data) ?? {};
+  return Object.entries(data).flatMap(([symbol, value2]) => {
+    const row = objectValue(value2);
+    const usd = objectValue(objectValue(row?.quote)?.USD);
+    const price = numberValue(usd?.price);
+    if (price == null) return [];
+    const item = {
+      source: "CoinMarketCap",
+      kind: "crypto",
+      label: textValue(row?.name) ?? symbol,
+      symbol,
+      value: price,
+      unit: "USD",
+      changePct: numberValue(usd?.percent_change_24h),
+      publishedAt: textValue(usd?.last_updated)
+    };
+    return [item];
+  });
+}
+async function fmp(key, fetchImpl) {
+  const url = new URL("https://financialmodelingprep.com/stable/batch-index-quotes");
+  url.searchParams.set("short", "false");
+  url.searchParams.set("apikey", key);
+  const raw = await jsonRequest("FMP", fetchImpl, url);
+  const rows3 = Array.isArray(raw) ? raw : [];
+  const wanted = /* @__PURE__ */ new Set(["^GSPC", "^NDX", "^DJI", "^RUT", "^VIX"]);
+  return rows3.map(objectValue).filter(Boolean).flatMap((row) => {
+    const symbol = textValue(row?.symbol);
+    if (!symbol || !wanted.has(symbol)) return [];
+    const timestamp2 = numberValue(row?.timestamp);
+    const item = {
+      source: "Financial Modeling Prep",
+      kind: "market",
+      label: textValue(row?.name) ?? symbol,
+      symbol,
+      value: numberValue(row?.price),
+      unit: "USD",
+      changePct: numberValue(row?.changePercentage),
+      detail: textValue(row?.exchange),
+      publishedAt: timestamp2 != null ? new Date(timestamp2 * 1e3).toISOString() : null
+    };
+    return [item];
+  });
+}
+async function gnews(key, fetchImpl) {
+  const url = new URL("https://gnews.io/api/v4/search");
+  url.searchParams.set("q", "(stock market OR Federal Reserve OR tariffs OR earnings)");
+  url.searchParams.set("lang", "en");
+  url.searchParams.set("max", "10");
+  url.searchParams.set("apikey", key);
+  const raw = objectValue(await jsonRequest("GNews", fetchImpl, url));
+  const rows3 = Array.isArray(raw?.articles) ? raw.articles : [];
+  return rows3.map(objectValue).filter(Boolean).map((row) => ({
+    source: "GNews",
+    kind: "news",
+    label: textValue(row?.title) ?? "Market headline",
+    detail: textValue(row?.description),
+    publishedAt: textValue(row?.publishedAt),
+    url: textValue(row?.url)
+  }));
+}
+async function newsData(key, fetchImpl) {
+  const url = new URL("https://newsdata.io/api/2/news");
+  url.searchParams.set("apikey", key);
+  url.searchParams.set("q", "stock market OR Federal Reserve OR tariffs OR earnings");
+  url.searchParams.set("language", "en");
+  url.searchParams.set("size", "10");
+  const raw = objectValue(await jsonRequest("NewsData.io", fetchImpl, url));
+  const rows3 = Array.isArray(raw?.results) ? raw.results : [];
+  return rows3.map(objectValue).filter(Boolean).map((row) => ({
+    source: "NewsData.io",
+    kind: "news",
+    label: textValue(row?.title) ?? "Market headline",
+    detail: textValue(row?.description),
+    publishedAt: textValue(row?.pubDate) ?? textValue(row?.pubdate),
+    url: textValue(row?.link)
+  }));
+}
+async function tiingo(key, fetchImpl) {
+  const url = new URL("https://api.tiingo.com/tiingo/news");
+  url.searchParams.set("tickers", "SPY,QQQ,NVDA,AAPL,MSFT");
+  url.searchParams.set("limit", "10");
+  const raw = await jsonRequest("Tiingo", fetchImpl, url, {
+    headers: { Accept: "application/json", Authorization: "Token " + key }
+  });
+  const rows3 = Array.isArray(raw) ? raw : [];
+  return rows3.map(objectValue).filter(Boolean).map((row) => ({
+    source: "Tiingo",
+    kind: "news",
+    label: textValue(row?.title) ?? "Market headline",
+    detail: textValue(row?.description),
+    publishedAt: textValue(row?.publishedDate) ?? textValue(row?.crawlDate),
+    url: textValue(row?.url)
+  }));
+}
+async function bls(key, fetchImpl, now) {
+  const endYear = now.getUTCFullYear();
+  const raw = objectValue(await jsonRequest(
+    "BLS",
+    fetchImpl,
+    "https://api.bls.gov/publicAPI/v2/timeseries/data/",
+    {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({
+        seriesid: ["CUUR0000SA0", "LNS14000000", "CES0000000001"],
+        startyear: String(endYear - 1),
+        endyear: String(endYear),
+        registrationkey: key
+      })
+    }
+  ));
+  const results2 = objectValue(raw?.Results);
+  const series = Array.isArray(results2?.series) ? results2.series : [];
+  const labels = {
+    CUUR0000SA0: { label: "Consumer Price Index", unit: "index" },
+    LNS14000000: { label: "Unemployment Rate", unit: "%" },
+    CES0000000001: { label: "Nonfarm Payroll Employment", unit: "thousands" }
+  };
+  return series.map(objectValue).filter(Boolean).flatMap((row) => {
+    const id = textValue(row?.seriesID);
+    const point = latestSeriesPoint(row);
+    if (!id || !point) return [];
+    const meta = labels[id] ?? { label: id, unit: "" };
+    const item = {
+      source: "U.S. Bureau of Labor Statistics",
+      kind: "macro",
+      label: meta.label,
+      value: numberValue(point.value),
+      unit: meta.unit,
+      detail: [textValue(point.periodName), textValue(point.year)].filter(Boolean).join(" ")
+    };
+    return [item];
+  });
+}
+async function bea(key, fetchImpl, now) {
+  const url = new URL("https://apps.bea.gov/api/data/");
+  url.searchParams.set("UserID", key);
+  url.searchParams.set("method", "GetData");
+  url.searchParams.set("datasetname", "NIPA");
+  url.searchParams.set("TableName", "T10101");
+  url.searchParams.set("Frequency", "Q");
+  url.searchParams.set("Year", String(now.getUTCFullYear()));
+  url.searchParams.set("ResultFormat", "JSON");
+  const raw = objectValue(await jsonRequest("BEA", fetchImpl, url));
+  const beaApi = objectValue(raw?.BEAAPI);
+  const results2 = objectValue(beaApi?.Results);
+  const data = Array.isArray(results2?.Data) ? results2.Data : [];
+  const rows3 = data.map(objectValue).filter(Boolean);
+  const preferred = rows3.find((row) => textValue(row?.LineNumber) === "1") ?? rows3[0];
+  if (!preferred) return [];
+  return [{
+    source: "U.S. Bureau of Economic Analysis",
+    kind: "macro",
+    label: textValue(preferred?.LineDescription) ?? "Gross Domestic Product",
+    value: numberValue(preferred?.DataValue),
+    unit: textValue(preferred?.UNIT_MULT) === "6" ? "millions USD" : null,
+    detail: [textValue(preferred?.TimePeriod), textValue(preferred?.CL_UNIT)].filter(Boolean).join(" \xB7 ")
+  }];
+}
+async function census(key, fetchImpl, now) {
+  const url = new URL("https://api.census.gov/data/timeseries/eits/resconst");
+  url.searchParams.set("get", "cell_value,data_type_code,time_slot_id,category_code,seasonally_adj");
+  url.searchParams.set("time", "from " + now.getUTCFullYear());
+  url.searchParams.set("key", key);
+  const raw = await jsonRequest("Census", fetchImpl, url);
+  if (!Array.isArray(raw) || raw.length < 2 || !Array.isArray(raw[0])) return [];
+  const headers = raw[0];
+  const valueIndex = headers.findIndex((value2) => value2 === "cell_value");
+  const typeIndex = headers.findIndex((value2) => value2 === "data_type_code");
+  const timeIndex = headers.findIndex((value2) => value2 === "time");
+  return raw.slice(1, 7).filter(Array.isArray).map((row) => {
+    const array = row;
+    return {
+      source: "U.S. Census Bureau",
+      kind: "macro",
+      label: "Residential construction " + String(array[typeIndex] ?? "indicator"),
+      value: numberValue(array[valueIndex]),
+      unit: null,
+      detail: String(array[timeIndex] ?? "")
+    };
+  });
+}
+async function eia(key, fetchImpl) {
+  const url = new URL("https://api.eia.gov/v2/seriesid/PET.RWTC.D");
+  url.searchParams.set("api_key", key);
+  const raw = objectValue(await jsonRequest("EIA", fetchImpl, url));
+  const response = objectValue(raw?.response);
+  const data = Array.isArray(response?.data) ? response.data : [];
+  const row = data.map(objectValue).filter(Boolean)[0];
+  if (!row) return [];
+  return [{
+    source: "U.S. Energy Information Administration",
+    kind: "commodity",
+    label: "WTI crude oil spot",
+    symbol: "WTI",
+    value: numberValue(row.value) ?? numberValue(row.price),
+    unit: "USD/bbl",
+    detail: textValue(row.period)
+  }];
+}
+async function congress(key, fetchImpl) {
+  const url = new URL("https://api.congress.gov/v3/bill");
+  url.searchParams.set("format", "json");
+  url.searchParams.set("limit", "10");
+  url.searchParams.set("api_key", key);
+  const raw = objectValue(await jsonRequest("Congress.gov", fetchImpl, url));
+  const rows3 = Array.isArray(raw?.bills) ? raw.bills : [];
+  return rows3.map(objectValue).filter(Boolean).map((row) => ({
+    source: "Congress.gov",
+    kind: "government",
+    label: textValue(row?.title) ?? "Congressional bill",
+    detail: [
+      textValue(row?.type),
+      numberValue(row?.number)?.toString() ?? null,
+      textValue(objectValue(row?.latestAction)?.text)
+    ].filter(Boolean).join(" \xB7 "),
+    publishedAt: textValue(objectValue(row?.latestAction)?.actionDate),
+    url: textValue(row?.url)
+  }));
+}
+async function openFda(key, fetchImpl) {
+  const url = new URL("https://api.fda.gov/drug/enforcement.json");
+  url.searchParams.set("api_key", key);
+  url.searchParams.set("limit", "10");
+  url.searchParams.set("sort", "report_date:desc");
+  const raw = objectValue(await jsonRequest("openFDA", fetchImpl, url));
+  const rows3 = Array.isArray(raw?.results) ? raw.results : [];
+  return rows3.map(objectValue).filter(Boolean).map((row) => ({
+    source: "openFDA",
+    kind: "regulatory",
+    label: textValue(row?.product_description) ?? "FDA drug enforcement event",
+    detail: textValue(row?.reason_for_recall),
+    publishedAt: textValue(row?.report_date),
+    metadata: {
+      classification: textValue(row?.classification),
+      status: textValue(row?.status),
+      recallingFirm: textValue(row?.recalling_firm)
+    }
+  }));
+}
+async function alphaVantage(key, fetchImpl) {
+  const url = new URL("https://www.alphavantage.co/query");
+  url.searchParams.set("function", "GLOBAL_QUOTE");
+  url.searchParams.set("symbol", "SPY");
+  url.searchParams.set("apikey", key);
+  const raw = objectValue(await jsonRequest("Alpha Vantage", fetchImpl, url));
+  const quote = objectValue(raw?.["Global Quote"]);
+  if (!quote) return [];
+  return [{
+    source: "Alpha Vantage",
+    kind: "market",
+    label: "SPY daily reference",
+    symbol: "SPY",
+    value: numberValue(quote["05. price"]),
+    unit: "USD",
+    changePct: numberValue(String(quote["10. change percent"] ?? "").replace("%", "")),
+    detail: textValue(quote["07. latest trading day"])
+  }];
+}
+async function metals(key, fetchImpl) {
+  const url = new URL("https://api.metals.dev/v1/latest");
+  url.searchParams.set("api_key", key);
+  url.searchParams.set("currency", "USD");
+  url.searchParams.set("unit", "toz");
+  const raw = objectValue(await jsonRequest("Metals.dev", fetchImpl, url));
+  const metalsObject = objectValue(raw?.metals) ?? objectValue(raw?.rates) ?? {};
+  const names = {
+    gold: "Gold",
+    silver: "Silver",
+    platinum: "Platinum",
+    palladium: "Palladium",
+    copper: "Copper"
+  };
+  return Object.entries(metalsObject).flatMap(([symbol, value2]) => {
+    const clean = symbol.toLowerCase();
+    if (!(clean in names)) return [];
+    const numeric = numberValue(value2);
+    if (numeric == null) return [];
+    const item = {
+      source: "Metals.dev",
+      kind: "commodity",
+      label: names[clean],
+      symbol: clean.toUpperCase(),
+      value: numeric,
+      unit: "USD/toz",
+      publishedAt: textValue(raw?.timestamp) ?? textValue(raw?.date)
+    };
+    return [item];
+  });
+}
+async function mediaStack(key, fetchImpl) {
+  const url = new URL("https://api.apilayer.net/mediastack/v1/news");
+  url.searchParams.set("access_key", key);
+  url.searchParams.set("keywords", "stock market,Federal Reserve,tariffs");
+  url.searchParams.set("countries", "us");
+  url.searchParams.set("languages", "en");
+  url.searchParams.set("limit", "10");
+  const raw = objectValue(await jsonRequest("Mediastack", fetchImpl, url));
+  const rows3 = Array.isArray(raw?.data) ? raw.data : [];
+  return rows3.map(objectValue).filter(Boolean).map((row) => ({
+    source: "Mediastack",
+    kind: "news",
+    label: textValue(row?.title) ?? "Market headline",
+    detail: textValue(row?.description),
+    publishedAt: textValue(row?.published_at),
+    url: textValue(row?.url)
+  }));
+}
+var SOURCES = [
+  {
+    id: "alpaca",
+    name: "Alpaca IEX",
+    scope: "fast",
+    keys: ["ALPACA_API_KEY", "ALPACA_API_KEY_ID"],
+    note: "IEX top-of-book quotes for liquid equity references.",
+    run: alpaca
+  },
+  {
+    id: "coinMarketCap",
+    name: "CoinMarketCap",
+    scope: "fast",
+    keys: ["COINMARKETCAP_API_KEY"],
+    note: "BTC, ETH and SOL market quotes.",
+    run: (key, fetchImpl) => coinMarketCap(key, fetchImpl)
+  },
+  {
+    id: "fmp",
+    name: "Financial Modeling Prep",
+    scope: "news",
+    keys: ["FMP_API_KEY"],
+    note: "Major-index snapshots, conservatively polled for the free quota.",
+    run: (key, fetchImpl) => fmp(key, fetchImpl)
+  },
+  {
+    id: "gnews",
+    name: "GNews",
+    scope: "news",
+    keys: ["GNEWS_API_KEY"],
+    note: "Independent market-news redundancy.",
+    run: (key, fetchImpl) => gnews(key, fetchImpl)
+  },
+  {
+    id: "newsData",
+    name: "NewsData.io",
+    scope: "news",
+    keys: ["NEWSDATA_API_KEY"],
+    note: "Delayed free-plan market/news redundancy.",
+    run: (key, fetchImpl) => newsData(key, fetchImpl)
+  },
+  {
+    id: "tiingo",
+    name: "Tiingo",
+    scope: "news",
+    keys: ["TIINGO_API_KEY"],
+    note: "Ticker-tagged financial-news corroboration.",
+    run: (key, fetchImpl) => tiingo(key, fetchImpl)
+  },
+  {
+    id: "bls",
+    name: "BLS",
+    scope: "macro",
+    keys: ["BLS_API_KEY", "BLS_API-KEY"],
+    note: "CPI, unemployment and payroll reference series.",
+    run: bls
+  },
+  {
+    id: "bea",
+    name: "BEA",
+    scope: "macro",
+    keys: ["BEA_API_KEY"],
+    note: "Official NIPA/GDP data.",
+    run: bea
+  },
+  {
+    id: "census",
+    name: "Census",
+    scope: "macro",
+    keys: ["CENSUS_API_KEY"],
+    note: "Official Census economic-indicator context.",
+    run: census
+  },
+  {
+    id: "eia",
+    name: "EIA",
+    scope: "macro",
+    keys: ["EIA_API_KEY"],
+    note: "Official energy data, beginning with WTI spot.",
+    run: (key, fetchImpl) => eia(key, fetchImpl)
+  },
+  {
+    id: "congress",
+    name: "Congress.gov",
+    scope: "macro",
+    keys: ["CONGRESS_API_KEY", "DATA_API_KEY"],
+    note: "Latest federal legislation from Congress.gov.",
+    run: (key, fetchImpl) => congress(key, fetchImpl)
+  },
+  {
+    id: "openFda",
+    name: "openFDA",
+    scope: "macro",
+    keys: ["OPENFDA_API_KEY"],
+    note: "FDA drug-enforcement events for biotech/pharma catalysts.",
+    run: (key, fetchImpl) => openFda(key, fetchImpl)
+  },
+  {
+    id: "alphaVantage",
+    name: "Alpha Vantage",
+    scope: "daily",
+    keys: ["ALPHAVANTAGE_API_KEY", "ALPHA_VANTAGE_API_KEY"],
+    note: "Low-frequency SPY daily reference on the free quota.",
+    run: (key, fetchImpl) => alphaVantage(key, fetchImpl)
+  },
+  {
+    id: "metals",
+    name: "Metals.dev",
+    scope: "daily",
+    keys: ["METALD_API_KEY", "METALS_API_KEY"],
+    note: "Low-frequency precious and industrial metals snapshot.",
+    run: (key, fetchImpl) => metals(key, fetchImpl)
+  },
+  {
+    id: "mediastack",
+    name: "Mediastack",
+    scope: "daily",
+    keys: ["MEDIASTACK_API_KEY"],
+    note: "Low-frequency news redundancy for the 100-request monthly quota.",
+    run: (key, fetchImpl) => mediaStack(key, fetchImpl)
+  }
+];
+function extendedSourceStatus(env) {
+  return SOURCES.map((source) => {
+    const configured = Boolean(firstEnv(env, source.keys));
+    return {
+      id: source.id,
+      name: source.name,
+      scope: source.scope,
+      configured,
+      active: configured,
+      note: source.note
+    };
+  });
+}
+async function collectExtendedWall(env, scope, options = {}) {
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const now = (options.now ?? (() => /* @__PURE__ */ new Date()))();
+  const selected = SOURCES.filter((source) => source.scope === scope);
+  const items = [];
+  const failures = [];
+  await Promise.all(selected.map(async (source) => {
+    const key = firstEnv(env, source.keys);
+    if (!key) return;
+    try {
+      items.push(...await source.run(key, fetchImpl, now, env));
+    } catch (error) {
+      failures.push({
+        source: source.name,
+        message: error instanceof Error ? error.message : "provider request failed"
+      });
+    }
+  }));
+  return {
+    generatedAt: now.toISOString(),
+    scope,
+    items,
+    sources: extendedSourceStatus(env).filter((source) => source.scope === scope),
+    failures
+  };
+}
+
+// src/api/extended-wall.ts
+var SCOPES = /* @__PURE__ */ new Set(["fast", "news", "macro", "daily"]);
+function json4(body, status = 200, cacheControl = "no-store") {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": cacheControl
+    }
+  });
+}
+function createExtendedWallHandler(env, options = {}) {
+  return async (request) => {
+    if (request.method.toUpperCase() !== "GET") {
+      return json4({ error: "method not allowed" }, 405);
+    }
+    const url = new URL(request.url);
+    const rawScope = (url.searchParams.get("scope") ?? "fast").toLowerCase();
+    if (!SCOPES.has(rawScope)) {
+      return json4({ error: "scope must be fast, news, macro, or daily" }, 400);
+    }
+    const scope = rawScope;
+    const result = await collectExtendedWall(env, scope, options);
+    const maxAge = scope === "fast" ? 120 : scope === "news" ? 900 : scope === "macro" ? 3600 : 21600;
+    return json4(result, 200, "public, max-age=" + maxAge + ", stale-while-revalidate=" + maxAge);
+  };
+}
+
 // src/cloudflare/worker.ts
-function json4(body, status, headers = {}) {
+function json5(body, status, headers = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -4545,26 +5154,26 @@ var worker = {
     const url = new URL(request.url);
     const browserOrigin = allowedOrigin(request, env);
     if (request.method.toUpperCase() === "OPTIONS") {
-      if (!browserOrigin) return json4({ error: "origin not allowed" }, 403);
+      if (!browserOrigin) return json5({ error: "origin not allowed" }, 403);
       return new Response(null, { status: 204, headers: corsHeaders(browserOrigin) });
     }
     if (url.pathname === "/health") {
-      return withCors(json4({ status: "ok", service: "optionguard-gateway" }, 200), browserOrigin);
+      return withCors(json5({ status: "ok", service: "optionguard-gateway" }, 200), browserOrigin);
     }
-    if (url.pathname !== "/api/analyze" && url.pathname !== "/api/monitor" && url.pathname !== "/api/scan" && url.pathname !== "/api/pulse") {
-      return withCors(json4({ error: "not found" }, 404), browserOrigin);
+    if (url.pathname !== "/api/analyze" && url.pathname !== "/api/monitor" && url.pathname !== "/api/scan" && url.pathname !== "/api/pulse" && url.pathname !== "/api/wall") {
+      return withCors(json5({ error: "not found" }, 404), browserOrigin);
     }
     if (!browserOrigin) {
       const expected = env.OPTIONGUARD_GATEWAY_SECRET?.trim();
       if (!expected) {
-        return json4({ error: "gateway secret is not configured" }, 503);
+        return json5({ error: "gateway secret is not configured" }, 503);
       }
       const supplied = request.headers.get("x-optionguard-gateway-secret") || "";
       if (supplied !== expected) {
-        return json4({ error: "unauthorized" }, 401);
+        return json5({ error: "unauthorized" }, 401);
       }
     }
-    const handler = url.pathname === "/api/monitor" ? createMonitorHandler(env) : url.pathname === "/api/scan" ? createScanHandler(env) : url.pathname === "/api/pulse" ? createPulseHandler(env) : createAnalyzeHandler(env);
+    const handler = url.pathname === "/api/monitor" ? createMonitorHandler(env) : url.pathname === "/api/scan" ? createScanHandler(env) : url.pathname === "/api/pulse" ? createPulseHandler(env) : url.pathname === "/api/wall" ? createExtendedWallHandler(env) : createAnalyzeHandler(env);
     return withCors(await handler(request), browserOrigin);
   }
 };
