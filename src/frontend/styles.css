@@ -509,15 +509,40 @@ button{color:inherit}
   pointer-events:none;
 }
 
-.network-graph{width:100%;height:100%;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.025),transparent 58%)}
-.network-graph .react-flow__node{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+.network-graph{
+  width:100%;
+  height:100%;
+  position:relative;
+  background:
+    linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px),
+    linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px),
+    radial-gradient(circle at 50% 50%,rgba(255,255,255,.03),transparent 62%);
+  background-size:48px 48px,48px 48px,auto;
+}
+.network-focus-count{
+  position:absolute;
+  z-index:5;
+  right:10px;
+  top:8px;
+  pointer-events:none;
+  color:rgba(255,255,255,.34);
+  font:650 6px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
+  letter-spacing:.08em;
+  padding:4px 6px;
+  border:1px solid rgba(255,255,255,.07);
+  border-radius:5px;
+  background:rgba(5,6,7,.72);
+}
+.network-graph .react-flow__node{
+  font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  text-wrap:balance;
+}
 .network-graph .react-flow__controls{
   background:rgba(12,13,14,.88);border:1px solid var(--line);box-shadow:none;
 }
 .network-graph .react-flow__controls-button{
   background:transparent;border-color:rgba(255,255,255,.08);fill:#fff;
 }
-.network-graph .react-flow__minimap{border:1px solid rgba(255,255,255,.08);border-radius:8px;overflow:hidden}
 
 .intel-feed{height:100%;overflow:auto}
 .feed-row{
