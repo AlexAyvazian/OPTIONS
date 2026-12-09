@@ -62,6 +62,21 @@ describe("createAppRequestHandler",()=>{
     expect(await response.json()).toEqual({error:"scope must be all, stocks, or futures"});
   });
 
+  it("exposes quota-aware wall scopes without network calls when providers are unconfigured",async()=>{
+    const handler=createAppRequestHandler({}, {now:fixedNow});
+
+    const response=await handler(new Request("https://traders-receipts.test/api/wall?scope=fast"));
+    expect(response.status).toBe(200);
+    const body=await response.json();
+    expect(body.scope).toBe("fast");
+    expect(body.items).toEqual([]);
+    expect(body.sources.every((source:{configured:boolean})=>source.configured===false)).toBe(true);
+
+    const invalid=await handler(new Request("https://traders-receipts.test/api/wall?scope=invalid"));
+    expect(invalid.status).toBe(400);
+    expect(await invalid.json()).toEqual({error:"scope must be fast, news, macro, or daily"});
+  });
+
   it("returns JSON 404 for unknown routes",async()=>{
     const handler=createAppRequestHandler({}, {now:fixedNow});
     const response=await handler(new Request("https://traders-receipts.test/not-a-route"));
