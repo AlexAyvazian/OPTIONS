@@ -1,8 +1,17 @@
+import path from "node:path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-  plugins:[react()],
+  plugins:[react(),tailwindcss()],
+  resolve:{
+    alias:{
+      "@repo/smoothui/components/glass-card":path.resolve(__dirname,"./src/components/smoothui/glass-card/index.tsx"),
+      "@repo/smoothui/components/smooth-button":path.resolve(__dirname,"./src/components/smoothui/smooth-button/index.tsx"),
+      "@repo/smoothui-utils":path.resolve(__dirname,"./src/smoothui-utils/index.ts"),
+    },
+  },
   build:{
     outDir:"public",
     emptyOutDir:true,
