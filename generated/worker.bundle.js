@@ -776,6 +776,8 @@ function keyedStatus(id, name, envKey, configured) {
 function createProviderRuntime(env, options = {}) {
   const clients = {};
   const status = [];
+  const rawFetch = options.fetchImpl ?? globalThis.fetch;
+  const fetchImpl = options.fetchImpl ? options.fetchImpl : (input, init) => Reflect.apply(rawFetch, globalThis, [input, init]);
   const marketData = firstValue(env, ["MARKETDATA_TOKEN", "MARKETDATA_API_KEY"]);
   status.push(keyedStatus(
     "marketData",
@@ -786,7 +788,7 @@ function createProviderRuntime(env, options = {}) {
   if (marketData) {
     clients.marketData = createMarketDataClient({
       token: marketData,
-      fetchImpl: options.fetchImpl,
+      fetchImpl,
       now: options.now
     });
   }
@@ -800,7 +802,7 @@ function createProviderRuntime(env, options = {}) {
   if (twelveData) {
     clients.twelveData = createTwelveDataClient({
       apiKey: twelveData,
-      fetchImpl: options.fetchImpl,
+      fetchImpl,
       now: options.now
     });
   }
@@ -809,7 +811,7 @@ function createProviderRuntime(env, options = {}) {
   if (finnhub) {
     clients.finnhub = createFinnhubClient({
       apiKey: finnhub,
-      fetchImpl: options.fetchImpl,
+      fetchImpl,
       now: options.now
     });
   }
@@ -823,7 +825,7 @@ function createProviderRuntime(env, options = {}) {
   if (newsToken) {
     clients.theNewsApi = createTheNewsApiClient({
       apiToken: newsToken,
-      fetchImpl: options.fetchImpl,
+      fetchImpl,
       now: options.now
     });
   }
@@ -832,7 +834,7 @@ function createProviderRuntime(env, options = {}) {
   if (currents) {
     clients.currents = createCurrentsClient({
       apiKey: currents,
-      fetchImpl: options.fetchImpl,
+      fetchImpl,
       now: options.now
     });
   }
@@ -860,13 +862,13 @@ function createProviderRuntime(env, options = {}) {
     access: "free-keyless"
   });
   if (publicFeedsEnabled) {
-    clients.gdelt = createGdeltClient({ fetchImpl: options.fetchImpl, now: options.now });
+    clients.gdelt = createGdeltClient({ fetchImpl, now: options.now });
     clients.truthSocial = createTruthSocialClient({
-      fetchImpl: options.fetchImpl,
+      fetchImpl,
       now: options.now
     });
     clients.bargoCongress = createBargoCongressClient({
-      fetchImpl: options.fetchImpl,
+      fetchImpl,
       now: options.now
     });
   }
@@ -875,7 +877,7 @@ function createProviderRuntime(env, options = {}) {
   if (fred) {
     clients.fred = createFredClient({
       apiKey: fred,
-      fetchImpl: options.fetchImpl,
+      fetchImpl,
       now: options.now
     });
   }
@@ -884,7 +886,7 @@ function createProviderRuntime(env, options = {}) {
   if (secUserAgent) {
     clients.sec = createSecClient({
       userAgent: secUserAgent,
-      fetchImpl: options.fetchImpl,
+      fetchImpl,
       now: options.now
     });
   }
