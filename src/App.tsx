@@ -1,60 +1,117 @@
 "use client";
 
-import ContentSkeleton from "@repo/smoothui/components/content-skeleton";
-import { Camera } from "lucide-react";
-import { useInView, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
-import { DemoOptionButton, DemoOptionsPanel } from "./demo-options";
+import type { GlowHoverItem } from "@repo/smoothui/components/glow-hover-card";
+import GlowHover from "@repo/smoothui/components/glow-hover-card";
 
-const LOADING_MS = 1250;
-
-export default function ContentSkeletonDemo() {
-  const stage = useRef<HTMLDivElement>(null);
-  const inView = useInView(stage, { amount: 0.6 });
-  const reduceMotion = useReducedMotion();
-  const [pending, setPending] = useState(true);
-  const [manual, setManual] = useState(false);
-
-  useEffect(() => {
-    if (!inView || reduceMotion || manual || !pending) {
-      return;
-    }
-    const timeout = window.setTimeout(() => setPending(false), LOADING_MS);
-    return () => window.clearTimeout(timeout);
-  }, [inView, manual, pending, reduceMotion]);
+export default function GlowHoverCardDemo() {
+  const items: GlowHoverItem[] = [
+    {
+      // No theme - will use brand color
+      element: (
+        <div className="grid min-w-[200px] max-w-[280px] flex-1 grid-rows-[auto_auto_1fr] items-start gap-4 rounded-2xl border border-foreground/20 bg-background p-5 text-foreground">
+          <div>
+            <h2 className="mb-2 font-semibold text-sm">Design System</h2>
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              Build beautiful interfaces with our comprehensive design system
+            </p>
+          </div>
+          <ul className="space-y-1.5 text-xs leading-relaxed">
+            <li className="flex items-start gap-1.5">
+              <span className="mt-0.5 shrink-0">✓</span>
+              <span>Component library</span>
+            </li>
+            <li className="flex items-start gap-1.5">
+              <span className="mt-0.5 shrink-0">✓</span>
+              <span>Color palette</span>
+            </li>
+            <li className="flex items-start gap-1.5">
+              <span className="mt-0.5 shrink-0">✓</span>
+              <span>Typography scale</span>
+            </li>
+          </ul>
+          <div className="mt-4 self-end">
+            <div className="rounded-lg bg-brand px-4 py-2 text-center font-semibold text-sm text-white">
+              Explore
+            </div>
+          </div>
+        </div>
+      ),
+      id: "design",
+    },
+    {
+      // No theme - will use brand color
+      element: (
+        <div className="grid min-w-[200px] max-w-[280px] flex-1 grid-rows-[auto_auto_1fr] items-start gap-4 rounded-2xl border border-foreground/20 bg-background p-5 text-foreground">
+          <div>
+            <h2 className="mb-2 font-semibold text-sm">Components</h2>
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              Pre-built components ready to use in your next project
+            </p>
+          </div>
+          <ul className="space-y-1.5 text-xs leading-relaxed">
+            <li className="flex items-start gap-1.5">
+              <span className="mt-0.5 shrink-0">✓</span>
+              <span>40+ components</span>
+            </li>
+            <li className="flex items-start gap-1.5">
+              <span className="mt-0.5 shrink-0">✓</span>
+              <span>Fully customizable</span>
+            </li>
+            <li className="flex items-start gap-1.5">
+              <span className="mt-0.5 shrink-0">✓</span>
+              <span>TypeScript support</span>
+            </li>
+          </ul>
+          <div className="mt-4 self-end">
+            <div className="rounded-lg bg-brand px-4 py-2 text-center font-semibold text-sm text-white">
+              View All
+            </div>
+          </div>
+        </div>
+      ),
+      id: "components",
+    },
+    {
+      // No theme - will use brand color
+      element: (
+        <div className="grid min-w-[200px] max-w-[280px] flex-1 grid-rows-[auto_auto_1fr] items-start gap-4 rounded-2xl border border-foreground/20 bg-background p-5 text-foreground">
+          <div>
+            <h2 className="mb-2 font-semibold text-sm">Animations</h2>
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              Smooth, performant animations powered by Framer Motion
+            </p>
+          </div>
+          <ul className="space-y-1.5 text-xs leading-relaxed">
+            <li className="flex items-start gap-1.5">
+              <span className="mt-0.5 shrink-0">✓</span>
+              <span>GPU accelerated</span>
+            </li>
+            <li className="flex items-start gap-1.5">
+              <span className="mt-0.5 shrink-0">✓</span>
+              <span>Accessible</span>
+            </li>
+            <li className="flex items-start gap-1.5">
+              <span className="mt-0.5 shrink-0">✓</span>
+              <span>Spring physics</span>
+            </li>
+          </ul>
+          <div className="mt-4 self-end">
+            <div className="rounded-lg bg-brand px-4 py-2 text-center font-semibold text-sm text-white">
+              Learn More
+            </div>
+          </div>
+        </div>
+      ),
+      id: "animations",
+    },
+  ];
 
   return (
-    <div
-      className="w-full max-w-xs motion-reduce:[&_.animate-pulse]:animate-none"
-      ref={stage}
-    >
-      <div className="flex items-center gap-4 rounded-xl border border-border bg-card p-4">
-        <ContentSkeleton className="shrink-0 rounded-full" loading={pending}>
-          <div className="grid size-12 place-items-center rounded-full bg-primary text-primary-foreground">
-            <Camera aria-hidden="true" className="size-5" />
-          </div>
-        </ContentSkeleton>
-        <div className="min-w-0 space-y-1.5">
-          <ContentSkeleton className="rounded-md" loading={pending}>
-            <p className="font-semibold text-base text-foreground">
-              Field Notes
-            </p>
-          </ContentSkeleton>
-          <ContentSkeleton className="w-fit rounded-md" loading={pending}>
-            <p className="text-muted-foreground text-sm">Photography journal</p>
-          </ContentSkeleton>
-        </div>
-      </div>
-      <DemoOptionsPanel>
-        <DemoOptionButton
-          onClick={() => {
-            setManual(true);
-            setPending((value) => !value);
-          }}
-        >
-          {pending ? "Show content" : "Show skeleton"}
-        </DemoOptionButton>
-      </DemoOptionsPanel>
+    <div className="mx-auto w-full max-w-5xl px-4 py-8">
+      <GlowHover
+        className="flex flex-wrap gap-6 md:gap-8 lg:gap-10"
+        items={items}
+      />
     </div>
   );
 }
