@@ -26,6 +26,7 @@ import * as echarts from "echarts";
 import { apiUrl } from "./api.js";
 import { ExtendedIntelligencePanels } from "./ExtendedIntelligencePanels.js";
 import {
+  CandlestickSeries,
   ColorType,
   LineSeries,
   createChart,
@@ -171,6 +172,14 @@ type TradePlan={
 
 type AnalyzeResponse={
   providerStatus:ProviderStatus[];
+  snapshot:{
+    evidence:Array<{
+      source:string;
+      category:string;
+      retrievedAt:string;
+      data:unknown;
+    }>;
+  };
   analysis:{
     synthesis:{
       bias:"bullish"|"bearish"|"mixed"|"neutral";
@@ -201,6 +210,47 @@ type AnalyzeResponse={
 };
 
 type TracePoint={time:number;value:number};
+type MarketBar={
+  timestamp:string;
+  open:number;
+  high:number;
+  low:number;
+  close:number;
+  volume:number|null;
+};
+
+function marketBarsFromAnalysis(analysis:AnalyzeResponse|null):MarketBar[]{
+  const evidence=analysis?.snapshot?.evidence??[];
+  const envelope=evidence.find((item)=>item.category==="market-bars"&&Array.isArray(item.data));
+  if(!envelope||!Array.isArray(envelope.data))return [];
+
+  return envelope.data.flatMap((value)=>{
+    if(value==null||typeof value!=="object"||Array.isArray(value))return [];
+    const row=value as Record<string,unknown>;
+    const timestamp=typeof row.timestamp==="string"?row.timestamp:"";
+    const parsed=Date.parse(timestamp);
+    const numbers=["open","high","low","close"].map((key)=>{
+      const value=row[key];
+      const number=typeof value==="number"?value:typeof value==="string"?Number(value):NaN;
+      return Number.isFinite(number)?number:null;
+    });
+    if(!Number.isFinite(parsed)||numbers.some((number)=>number==null))return [];
+    const volumeRaw=row.volume;
+    const volume=typeof volumeRaw==="number"
+      ?volumeRaw
+      :typeof volumeRaw==="string"&&volumeRaw.trim()
+        ?Number(volumeRaw)
+        :null;
+    return [{
+      timestamp:new Date(parsed).toISOString(),
+      open:numbers[0] as number,
+      high:numbers[1] as number,
+      low:numbers[2] as number,
+      close:numbers[3] as number,
+      volume:Number.isFinite(volume)?volume:null,
+    }];
+  }).sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp));
+}
 
 const formatNumber=(value:number|null,digits=2)=>
   value==null||!Number.isFinite(value)?"—":value.toLocaleString(undefined,{
@@ -484,10 +534,18 @@ function SignalBars({items}:{items:ScanItem[]}){
   return <div className="signal-chart" ref={ref}/>;
 }
 
-function LiveTrace({symbol,points}:{symbol:string|null;points:TracePoint[]}){
+function LiveTrace({
+  symbol,
+  bars,
+  points,
+}:{
+  symbol:string|null;
+  bars:MarketBar[];
+  points:TracePoint[];
+}){
   const ref=useRef<HTMLDivElement>(null);
   useEffect(()=>{
-    if(!ref.current) return;
+    if(!ref.current)return;
     const chart=createChart(ref.current,{
       autoSize:true,
       layout:{
@@ -511,29 +569,50 @@ function LiveTrace({symbol,points}:{symbol:string|null;points:TracePoint[]}){
         horzLine:{color:"rgba(255,255,255,.25)"},
       },
     });
-    const series=chart.addSeries(LineSeries,{
-      color:"#f4f6f8",
-      lineWidth:2,
-      priceLineVisible:true,
-      lastValueVisible:true,
-    });
-    series.setData(points.map((point)=>({
-      time:Math.floor(point.time/1000) as UTCTimestamp,
-      value:point.value,
-    })));
+
+    if(bars.length>=2){
+      const series=chart.addSeries(CandlestickSeries,{
+        upColor:"#4de6a8",
+        downColor:"#ff6175",
+        wickUpColor:"#4de6a8",
+        wickDownColor:"#ff6175",
+        borderVisible:false,
+        priceLineVisible:true,
+      });
+      series.setData(bars.map((bar)=>({
+        time:Math.floor(Date.parse(bar.timestamp)/1000) as UTCTimestamp,
+        open:bar.open,
+        high:bar.high,
+        low:bar.low,
+        close:bar.close,
+      })));
+    }else{
+      const series=chart.addSeries(LineSeries,{
+        color:"#f4f6f8",
+        lineWidth:2,
+        priceLineVisible:true,
+        lastValueVisible:true,
+      });
+      series.setData(points.map((point)=>({
+        time:Math.floor(point.time/1000) as UTCTimestamp,
+        value:point.value,
+      })));
+    }
+
     chart.timeScale().fitContent();
     return ()=>chart.remove();
-  },[points]);
+  },[bars,points]);
 
+  const usingCandles=bars.length>=2;
   return (
     <div className="trace-wrap">
       <div className="trace-label">
         <span>{symbol??"—"}</span>
-        <small>LIVE SNAPSHOT TRACE · ACTUAL POLLED PRICES</small>
+        <small>{usingCandles?"5-MINUTE MARKET BARS · CONNECTED PROVIDER":"LIVE SNAPSHOT TRACE · ACTUAL POLLED PRICES"}</small>
       </div>
       <div className="trace-chart" ref={ref}/>
-      {points.length<2&&(
-        <div className="trace-placeholder">Building live trace from incoming snapshots…</div>
+      {!usingCandles&&points.length<2&&(
+        <div className="trace-placeholder">Building price history from incoming live evidence…</div>
       )}
     </div>
   );
@@ -757,6 +836,7 @@ export function IntelligenceWall({active}:{active:boolean}){
   const [analysis,setAnalysis]=useState<AnalyzeResponse|null>(null);
   const [analysisError,setAnalysisError]=useState<string|null>(null);
   const [trace,setTrace]=useState<TracePoint[]>([]);
+  const marketBars=useMemo(()=>marketBarsFromAnalysis(analysis),[analysis]);
 
   useEffect(()=>{
     if(!focusSymbol){
@@ -864,7 +944,7 @@ export function IntelligenceWall({active}:{active:boolean}){
           title={focusSymbol?`${focusSymbol} Trace`:"Priority Asset"}
           status={focusItem?<span className={directionClass(focusItem.direction)}>{focusItem.direction.toUpperCase()} · {focusItem.score}</span>:undefined}
         >
-          <LiveTrace symbol={focusSymbol} points={trace}/>
+          <LiveTrace symbol={focusSymbol} bars={marketBars} points={trace}/>
         </Panel>
 
         <Panel
