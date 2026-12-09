@@ -596,24 +596,54 @@ function createMarketDataClient(options) {
 
 // src/providers/truth-social.ts
 var SOURCE9 = "Truth Social";
+var ARCHIVE_SOURCE = "Trump's Truth archive";
 var DEFAULT_BASE_URL7 = "https://truthsocial.com";
+var DEFAULT_ARCHIVE_FEED_URL = "https://www.trumpstruth.org/feed";
 function cleanHandle(value2) {
   const clean = value2.trim().replace(/^@/, "");
   if (!clean) throw new Error("Truth Social handle is required");
   return clean;
 }
 function decodeHtml(value2) {
-  return value2.replace(/<br\s*\/?\s*>/gi, "\n").replace(/<\/p>\s*<p>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\u00a0/g, " ").replace(/\s+\n/g, "\n").replace(/\n\s+/g, "\n").replace(/[ \t]{2,}/g, " ").trim();
+  return value2.replace(/^\s*<!\[CDATA\[/i, "").replace(/\]\]>\s*$/i, "").replace(/<br\s*\/?\s*>/gi, "\n").replace(/<\/p>\s*<p>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&#8217;|&rsquo;/g, "\u2019").replace(/&#8216;|&lsquo;/g, "\u2018").replace(/&#8220;|&ldquo;/g, "\u201C").replace(/&#8221;|&rdquo;/g, "\u201D").replace(/\u00a0/g, " ").replace(/\s+\n/g, "\n").replace(/\n\s+/g, "\n").replace(/[ \t]{2,}/g, " ").trim();
 }
 function iso3(value2) {
   if (typeof value2 !== "string") return null;
   const parsed = Date.parse(value2);
   return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
 }
+function xmlTag(item, name) {
+  const pattern = new RegExp(
+    "<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)<\\/" + name + ">",
+    "i"
+  );
+  return pattern.exec(item)?.[1]?.trim() ?? "";
+}
+function parseArchiveFeed(xml, limit) {
+  const entries = xml.match(/<item\b[\s\S]*?<\/item>/gi) ?? [];
+  return entries.slice(0, limit).flatMap((item) => {
+    const url = decodeHtml(xmlTag(item, "link"));
+    const timestamp2 = iso3(decodeHtml(xmlTag(item, "pubDate")));
+    const description = decodeHtml(xmlTag(item, "description"));
+    const title = decodeHtml(xmlTag(item, "title"));
+    const text2 = description || title;
+    const id = /\/statuses\/(\d+)/.exec(url)?.[1] ?? "";
+    if (!url || !timestamp2 || !text2 || !id) return [];
+    return [{
+      id,
+      authorHandle: "realDonaldTrump",
+      authorName: "Donald J. Trump",
+      timestamp: timestamp2,
+      url,
+      text: text2
+    }];
+  });
+}
 function createTruthSocialClient(options = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
   const now = options.now ?? (() => /* @__PURE__ */ new Date());
   const baseUrl = (options.baseUrl ?? DEFAULT_BASE_URL7).replace(/\/$/, "");
+  const archiveFeedUrl = options.archiveFeedUrl ?? DEFAULT_ARCHIVE_FEED_URL;
   const accountIds = /* @__PURE__ */ new Map();
   async function accountId(handle) {
     const cached = accountIds.get(handle.toLowerCase());
@@ -626,7 +656,7 @@ function createTruthSocialClient(options = {}) {
       fetchImpl,
       init: {
         method: "GET",
-        headers: { Accept: "application/json", "User-Agent": "OptionGuard/1.0" }
+        headers: { Accept: "application/json", "User-Agent": "TradersReceipts/1.0" }
       }
     });
     const id = typeof raw?.id === "string" ? raw.id.trim() : "";
@@ -634,52 +664,88 @@ function createTruthSocialClient(options = {}) {
     accountIds.set(handle.toLowerCase(), id);
     return id;
   }
+  async function directPosts(handle, limit) {
+    const id = await accountId(handle);
+    const url = new URL(
+      baseUrl + "/api/v1/accounts/" + encodeURIComponent(id) + "/statuses"
+    );
+    url.searchParams.set("limit", String(limit));
+    url.searchParams.set("exclude_reblogs", "true");
+    url.searchParams.set("exclude_replies", "true");
+    const raw = await requestJson({
+      source: SOURCE9,
+      url,
+      fetchImpl,
+      init: {
+        method: "GET",
+        headers: { Accept: "application/json", "User-Agent": "TradersReceipts/1.0" }
+      }
+    });
+    const rows3 = Array.isArray(raw) ? raw : [];
+    const data = rows3.map((row) => {
+      if (row?.reblog) return null;
+      const timestamp2 = iso3(row?.created_at);
+      const postId = typeof row?.id === "string" ? row.id : "";
+      const postUrl = typeof row?.url === "string" ? row.url : "";
+      if (!timestamp2 || !postId || !postUrl) return null;
+      const account = row?.account && typeof row.account === "object" ? row.account : {};
+      return {
+        id: postId,
+        authorHandle: typeof account.acct === "string" && account.acct.trim() ? account.acct : handle,
+        authorName: typeof account.display_name === "string" && account.display_name.trim() ? decodeHtml(account.display_name) : handle,
+        timestamp: timestamp2,
+        url: postUrl,
+        text: decodeHtml(typeof row?.content === "string" ? row.content : "")
+      };
+    }).filter(
+      (row) => row != null
+    );
+    return {
+      source: SOURCE9,
+      category: "social-announcement",
+      retrievedAt: now().toISOString(),
+      data,
+      raw
+    };
+  }
+  async function archivedTrumpPosts(limit) {
+    const url = new URL(archiveFeedUrl);
+    url.searchParams.set("limit", String(limit));
+    const response = await fetchImpl(url, {
+      method: "GET",
+      headers: {
+        Accept: "application/rss+xml, application/xml, text/xml, */*",
+        "User-Agent": "TradersReceipts/1.0"
+      }
+    });
+    if (!response.ok) {
+      throw new Error(
+        ARCHIVE_SOURCE + " request failed with HTTP " + response.status + " " + response.statusText
+      );
+    }
+    const raw = await response.text();
+    const data = parseArchiveFeed(raw, limit);
+    if (data.length === 0) {
+      throw new Error(ARCHIVE_SOURCE + " returned no usable posts");
+    }
+    return {
+      source: ARCHIVE_SOURCE,
+      category: "social-announcement",
+      retrievedAt: now().toISOString(),
+      data,
+      raw
+    };
+  }
   return {
     async getPublicPosts(inputHandle, requestedLimit = 20) {
       const handle = cleanHandle(inputHandle);
-      const id = await accountId(handle);
       const limit = Math.max(1, Math.min(40, Math.trunc(requestedLimit)));
-      const url = new URL(
-        baseUrl + "/api/v1/accounts/" + encodeURIComponent(id) + "/statuses"
-      );
-      url.searchParams.set("limit", String(limit));
-      url.searchParams.set("exclude_reblogs", "true");
-      url.searchParams.set("exclude_replies", "true");
-      const raw = await requestJson({
-        source: SOURCE9,
-        url,
-        fetchImpl,
-        init: {
-          method: "GET",
-          headers: { Accept: "application/json", "User-Agent": "OptionGuard/1.0" }
-        }
-      });
-      const rows3 = Array.isArray(raw) ? raw : [];
-      const data = rows3.map((row) => {
-        if (row?.reblog) return null;
-        const timestamp2 = iso3(row?.created_at);
-        const postId = typeof row?.id === "string" ? row.id : "";
-        const postUrl = typeof row?.url === "string" ? row.url : "";
-        if (!timestamp2 || !postId || !postUrl) return null;
-        const account = row?.account && typeof row.account === "object" ? row.account : {};
-        return {
-          id: postId,
-          authorHandle: typeof account.acct === "string" && account.acct.trim() ? account.acct : handle,
-          authorName: typeof account.display_name === "string" && account.display_name.trim() ? decodeHtml(account.display_name) : handle,
-          timestamp: timestamp2,
-          url: postUrl,
-          text: decodeHtml(typeof row?.content === "string" ? row.content : "")
-        };
-      }).filter(
-        (row) => row != null
-      );
-      return {
-        source: SOURCE9,
-        category: "social-announcement",
-        retrievedAt: now().toISOString(),
-        data,
-        raw
-      };
+      try {
+        return await directPosts(handle, limit);
+      } catch (error) {
+        if (handle.toLowerCase() !== "realdonaldtrump") throw error;
+        return archivedTrumpPosts(limit);
+      }
     }
   };
 }
@@ -1280,12 +1346,12 @@ function deriveAlphaVantageNewsSentimentSignal(evidence) {
     const entries = Array.isArray(article.ticker_sentiment) ? article.ticker_sentiment : [];
     for (const entry of entries) {
       if (!entry || typeof entry !== "object" || Array.isArray(entry)) continue;
-      const record3 = entry;
+      const record4 = entry;
       const direction2 = alphaVantageSentimentDirection(
-        record3.ticker_sentiment_label
+        record4.ticker_sentiment_label
       );
       if (!direction2) continue;
-      const relevance = finiteNonNegative(record3.relevance_score);
+      const relevance = finiteNonNegative(record4.relevance_score);
       if (relevance <= 0) continue;
       if (direction2 === "bullish") bullish += relevance;
       if (direction2 === "bearish") bearish += relevance;
@@ -2420,13 +2486,13 @@ function safeFailureMessage(reason) {
   return raw.replace(/([?&](?:api_?key|apikey|api_token|token)=)[^&\s]+/gi, "$1[redacted]").replace(/(Bearer\s+)[A-Za-z0-9._~+\/=-]+/gi, "$1[redacted]");
 }
 function failureFor(task, reason) {
-  const failure = {
+  const failure2 = {
     source: reason instanceof ProviderHttpError ? reason.source : task.source,
     operation: task.operation,
     message: safeFailureMessage(reason)
   };
-  if (reason instanceof ProviderHttpError) failure.status = reason.status;
-  return failure;
+  if (reason instanceof ProviderHttpError) failure2.status = reason.status;
+  return failure2;
 }
 async function settleTasks(tasks, evidence, failures) {
   const settled = await Promise.allSettled(tasks.map((task) => task.run()));
@@ -2445,8 +2511,8 @@ function expirationDates(envelope) {
       continue;
     }
     if (!row || typeof row !== "object" || Array.isArray(row)) continue;
-    const record3 = row;
-    const value2 = typeof record3.date === "string" ? record3.date : typeof record3.expiration_date === "string" ? record3.expiration_date : typeof record3.expiration === "string" ? record3.expiration : null;
+    const record4 = row;
+    const value2 = typeof record4.date === "string" ? record4.date : typeof record4.expiration_date === "string" ? record4.expiration_date : typeof record4.expiration === "string" ? record4.expiration : null;
     if (value2) values.push(value2);
   }
   return [...new Set(values)].filter((value2) => /^\d{4}-\d{2}-\d{2}$/.test(value2));
@@ -5137,8 +5203,129 @@ function createExtendedWallHandler(env, options = {}) {
   };
 }
 
+// src/api/market.ts
+function json5(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "public, max-age=60, stale-while-revalidate=120"
+    }
+  });
+}
+function numberOrNull7(value2) {
+  const numeric = typeof value2 === "number" ? value2 : typeof value2 === "string" && value2.trim() ? Number(value2) : NaN;
+  return Number.isFinite(numeric) ? numeric : null;
+}
+function textOrNull(value2) {
+  return typeof value2 === "string" && value2.trim() ? value2.trim() : null;
+}
+function record3(value2) {
+  return value2 != null && typeof value2 === "object" && !Array.isArray(value2) ? value2 : null;
+}
+function barsFrom2(value2) {
+  if (!Array.isArray(value2)) return [];
+  return value2.flatMap((item) => {
+    const row = record3(item);
+    if (!row) return [];
+    const timestamp2 = textOrNull(row.timestamp);
+    const open = numberOrNull7(row.open);
+    const high = numberOrNull7(row.high);
+    const low = numberOrNull7(row.low);
+    const close = numberOrNull7(row.close);
+    if (!timestamp2 || open == null || high == null || low == null || close == null) return [];
+    return [{
+      timestamp: timestamp2,
+      open,
+      high,
+      low,
+      close,
+      volume: numberOrNull7(row.volume)
+    }];
+  }).sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp));
+}
+function quoteFrom(value2) {
+  if (!Array.isArray(value2)) return null;
+  const row = record3(value2[0]);
+  if (!row) return null;
+  const price = numberOrNull7(row.c);
+  if (price == null) return null;
+  const unix = numberOrNull7(row.t);
+  return {
+    price,
+    change: numberOrNull7(row.d),
+    changePct: numberOrNull7(row.dp),
+    open: numberOrNull7(row.o),
+    high: numberOrNull7(row.h),
+    low: numberOrNull7(row.l),
+    previousClose: numberOrNull7(row.pc),
+    timestamp: unix != null ? new Date(unix * 1e3).toISOString() : null
+  };
+}
+function failure(source, operation, error) {
+  const result = {
+    source: error instanceof ProviderHttpError ? error.source : source,
+    operation,
+    message: error instanceof Error ? error.message : String(error)
+  };
+  if (error instanceof ProviderHttpError) result.status = error.status;
+  return result;
+}
+function createMarketHandler(env, options = {}) {
+  const runtime = createProviderRuntime(env, options);
+  const now = options.now ?? (() => /* @__PURE__ */ new Date());
+  return async (request) => {
+    if (request.method.toUpperCase() !== "GET") {
+      return json5({ error: "method not allowed" }, 405);
+    }
+    const url = new URL(request.url);
+    const symbol = url.searchParams.get("symbol")?.trim().toUpperCase();
+    if (!symbol) {
+      return json5({ error: "symbol query parameter is required" }, 400);
+    }
+    let bars = [];
+    let quote = null;
+    const failures = [];
+    const tasks = [];
+    if (runtime.clients.twelveData) {
+      tasks.push((async () => {
+        try {
+          const envelope = await runtime.clients.twelveData.getTimeSeries(symbol, {
+            interval: "5min",
+            outputsize: 100
+          });
+          bars = barsFrom2(envelope.data);
+        } catch (error) {
+          failures.push(failure("Twelve Data", "5-minute-bars", error));
+        }
+      })());
+    }
+    if (runtime.clients.finnhub) {
+      tasks.push((async () => {
+        try {
+          const envelope = await runtime.clients.finnhub.getQuote(symbol);
+          quote = quoteFrom(envelope.data);
+        } catch (error) {
+          failures.push(failure("Finnhub", "quote", error));
+        }
+      })());
+    }
+    await Promise.all(tasks);
+    return json5({
+      generatedAt: now().toISOString(),
+      symbol,
+      bars,
+      quote,
+      providerStatus: runtime.status.filter(
+        (provider) => provider.id === "twelveData" || provider.id === "finnhub"
+      ),
+      failures
+    });
+  };
+}
+
 // src/cloudflare/worker.ts
-function json5(body, status, headers = {}) {
+function json6(body, status, headers = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
@@ -5175,26 +5362,26 @@ var worker = {
     const url = new URL(request.url);
     const browserOrigin = allowedOrigin(request, env);
     if (request.method.toUpperCase() === "OPTIONS") {
-      if (!browserOrigin) return json5({ error: "origin not allowed" }, 403);
+      if (!browserOrigin) return json6({ error: "origin not allowed" }, 403);
       return new Response(null, { status: 204, headers: corsHeaders(browserOrigin) });
     }
     if (url.pathname === "/health") {
-      return withCors(json5({ status: "ok", service: "optionguard-gateway" }, 200), browserOrigin);
+      return withCors(json6({ status: "ok", service: "optionguard-gateway" }, 200), browserOrigin);
     }
-    if (url.pathname !== "/api/analyze" && url.pathname !== "/api/monitor" && url.pathname !== "/api/scan" && url.pathname !== "/api/pulse" && url.pathname !== "/api/wall") {
-      return withCors(json5({ error: "not found" }, 404), browserOrigin);
+    if (url.pathname !== "/api/analyze" && url.pathname !== "/api/monitor" && url.pathname !== "/api/scan" && url.pathname !== "/api/pulse" && url.pathname !== "/api/wall" && url.pathname !== "/api/market") {
+      return withCors(json6({ error: "not found" }, 404), browserOrigin);
     }
     if (!browserOrigin) {
       const expected = env.OPTIONGUARD_GATEWAY_SECRET?.trim();
       if (!expected) {
-        return json5({ error: "gateway secret is not configured" }, 503);
+        return json6({ error: "gateway secret is not configured" }, 503);
       }
       const supplied = request.headers.get("x-optionguard-gateway-secret") || "";
       if (supplied !== expected) {
-        return json5({ error: "unauthorized" }, 401);
+        return json6({ error: "unauthorized" }, 401);
       }
     }
-    const handler = url.pathname === "/api/monitor" ? createMonitorHandler(env) : url.pathname === "/api/scan" ? createScanHandler(env) : url.pathname === "/api/pulse" ? createPulseHandler(env) : url.pathname === "/api/wall" ? createExtendedWallHandler(env) : createAnalyzeHandler(env);
+    const handler = url.pathname === "/api/monitor" ? createMonitorHandler(env) : url.pathname === "/api/scan" ? createScanHandler(env) : url.pathname === "/api/pulse" ? createPulseHandler(env) : url.pathname === "/api/wall" ? createExtendedWallHandler(env) : url.pathname === "/api/market" ? createMarketHandler(env) : createAnalyzeHandler(env);
     return withCors(await handler(request), browserOrigin);
   }
 };
