@@ -1,0 +1,661 @@
+import type { Environment } from "../config/provider-runtime.js";
+import type { Clock, FetchLike } from "./types.js";
+
+export type ExtendedWallScope="fast"|"news"|"macro"|"daily";
+
+export interface ExtendedWallItem {
+  source:string;
+  kind:"market"|"crypto"|"news"|"macro"|"government"|"commodity"|"regulatory";
+  label:string;
+  value?:number|null;
+  unit?:string|null;
+  changePct?:number|null;
+  symbol?:string|null;
+  detail?:string|null;
+  publishedAt?:string|null;
+  url?:string|null;
+  metadata?:Record<string,string|number|boolean|null>;
+}
+
+export interface ExtendedSourceStatus {
+  id:string;
+  name:string;
+  scope:ExtendedWallScope;
+  configured:boolean;
+  active:boolean;
+  note:string;
+}
+
+export interface ExtendedWallFailure {
+  source:string;
+  message:string;
+}
+
+export interface ExtendedWallResult {
+  generatedAt:string;
+  scope:ExtendedWallScope;
+  items:ExtendedWallItem[];
+  sources:ExtendedSourceStatus[];
+  failures:ExtendedWallFailure[];
+}
+
+export interface ExtendedWallOptions {
+  fetchImpl?:FetchLike;
+  now?:Clock;
+}
+
+type SourceDefinition={
+  id:string;
+  name:string;
+  scope:ExtendedWallScope;
+  keys:string[];
+  note:string;
+  run:(key:string,fetchImpl:FetchLike,now:Date,env:Environment)=>Promise<ExtendedWallItem[]>;
+};
+
+function envValue(env:Environment,key:string):string|undefined{
+  const candidate=env[key]?.trim();
+  return candidate||undefined;
+}
+
+function firstEnv(env:Environment,keys:string[]):string|undefined{
+  for(const key of keys){
+    const candidate=envValue(env,key);
+    if(candidate)return candidate;
+  }
+  return undefined;
+}
+
+function numberValue(value:unknown):number|null{
+  if(typeof value==="number"&&Number.isFinite(value))return value;
+  if(typeof value==="string"&&value.trim()){
+    const parsed=Number(value.replaceAll(",",""));
+    return Number.isFinite(parsed)?parsed:null;
+  }
+  return null;
+}
+
+function textValue(value:unknown):string|null{
+  return typeof value==="string"&&value.trim()?value.trim():null;
+}
+
+function objectValue(value:unknown):Record<string,unknown>|null{
+  return value!=null&&typeof value==="object"&&!Array.isArray(value)
+    ?value as Record<string,unknown>
+    :null;
+}
+
+async function jsonRequest(
+  source:string,
+  fetchImpl:FetchLike,
+  input:string|URL,
+  init?:RequestInit,
+):Promise<unknown>{
+  const response=await fetchImpl(input,init);
+  const text=await response.text();
+  let body:unknown=null;
+  if(text){
+    try{body=JSON.parse(text);}catch{body=text;}
+  }
+  if(!response.ok){
+    const detail=typeof body==="string"?body.slice(0,180):response.statusText;
+    throw new Error(source+" HTTP "+response.status+(detail?": "+detail:""));
+  }
+  return body;
+}
+
+function latestSeriesPoint(series:unknown):Record<string,unknown>|null{
+  const row=objectValue(series);
+  const data=Array.isArray(row?.data)?row.data:[];
+  return data.map(objectValue).find(Boolean)??null;
+}
+
+async function alpaca(
+  key:string,
+  fetchImpl:FetchLike,
+  _now:Date,
+  env:Environment,
+):Promise<ExtendedWallItem[]>{
+  const secret=firstEnv(env,["ALPACA_API_SECRET","ALPACA_SECRET_KEY"]);
+  if(!secret)throw new Error("ALPACA_API_SECRET is not configured");
+  const url=new URL("https://data.alpaca.markets/v2/stocks/quotes/latest");
+  url.searchParams.set("symbols","SPY,QQQ,DIA,IWM,NVDA,AAPL,MSFT");
+  url.searchParams.set("feed","iex");
+  const raw=objectValue(await jsonRequest("Alpaca",fetchImpl,url,{
+    headers:{
+      Accept:"application/json",
+      "APCA-API-KEY-ID":key,
+      "APCA-API-SECRET-KEY":secret,
+    },
+  }));
+  const quotes=objectValue(raw?.quotes)??{};
+  return Object.entries(quotes).flatMap(([symbol,value])=>{
+    const quote=objectValue(value);
+    if(!quote)return [];
+    const bid=numberValue(quote.bp);
+    const ask=numberValue(quote.ap);
+    const price=bid!=null&&ask!=null?(bid+ask)/2:ask??bid;
+    const item:ExtendedWallItem={
+      source:"Alpaca IEX",
+      kind:"market",
+      label:symbol+" top of book",
+      symbol,
+      value:price,
+      unit:"USD",
+      detail:bid!=null&&ask!=null?"Bid "+bid+" · Ask "+ask:null,
+      publishedAt:textValue(quote.t),
+    };
+    return [item];
+  });
+}
+
+async function coinMarketCap(
+  key:string,
+  fetchImpl:FetchLike,
+):Promise<ExtendedWallItem[]>{
+  const url=new URL("https://pro-api.coinmarketcap.com/v3/cryptocurrency/quotes/latest");
+  url.searchParams.set("symbol","BTC,ETH,SOL");
+  url.searchParams.set("convert","USD");
+  const raw=objectValue(await jsonRequest("CoinMarketCap",fetchImpl,url,{
+    headers:{Accept:"application/json","X-CMC_PRO_API_KEY":key},
+  }));
+  const data=objectValue(raw?.data)??{};
+  return Object.entries(data).flatMap(([symbol,value])=>{
+    const row=objectValue(value);
+    const usd=objectValue(objectValue(row?.quote)?.USD);
+    const price=numberValue(usd?.price);
+    if(price==null)return [];
+    const item:ExtendedWallItem={
+      source:"CoinMarketCap",
+      kind:"crypto",
+      label:textValue(row?.name)??symbol,
+      symbol,
+      value:price,
+      unit:"USD",
+      changePct:numberValue(usd?.percent_change_24h),
+      publishedAt:textValue(usd?.last_updated),
+    };
+    return [item];
+  });
+}
+
+async function fmp(
+  key:string,
+  fetchImpl:FetchLike,
+):Promise<ExtendedWallItem[]>{
+  const url=new URL("https://financialmodelingprep.com/stable/batch-index-quotes");
+  url.searchParams.set("short","false");
+  url.searchParams.set("apikey",key);
+  const raw=await jsonRequest("FMP",fetchImpl,url);
+  const rows=Array.isArray(raw)?raw:[];
+  const wanted=new Set(["^GSPC","^NDX","^DJI","^RUT","^VIX"]);
+  return rows.map(objectValue).filter(Boolean).flatMap((row)=>{
+    const symbol=textValue(row?.symbol);
+    if(!symbol||!wanted.has(symbol))return [];
+    const timestamp=numberValue(row?.timestamp);
+    const item:ExtendedWallItem={
+      source:"Financial Modeling Prep",
+      kind:"market",
+      label:textValue(row?.name)??symbol,
+      symbol,
+      value:numberValue(row?.price),
+      unit:"USD",
+      changePct:numberValue(row?.changePercentage),
+      detail:textValue(row?.exchange),
+      publishedAt:timestamp!=null?new Date(timestamp*1000).toISOString():null,
+    };
+    return [item];
+  });
+}
+
+async function gnews(
+  key:string,
+  fetchImpl:FetchLike,
+):Promise<ExtendedWallItem[]>{
+  const url=new URL("https://gnews.io/api/v4/search");
+  url.searchParams.set("q","(stock market OR Federal Reserve OR tariffs OR earnings)");
+  url.searchParams.set("lang","en");
+  url.searchParams.set("max","10");
+  url.searchParams.set("apikey",key);
+  const raw=objectValue(await jsonRequest("GNews",fetchImpl,url));
+  const rows=Array.isArray(raw?.articles)?raw.articles:[];
+  return rows.map(objectValue).filter(Boolean).map((row)=>({
+    source:"GNews",
+    kind:"news" as const,
+    label:textValue(row?.title)??"Market headline",
+    detail:textValue(row?.description),
+    publishedAt:textValue(row?.publishedAt),
+    url:textValue(row?.url),
+  }));
+}
+
+async function newsData(
+  key:string,
+  fetchImpl:FetchLike,
+):Promise<ExtendedWallItem[]>{
+  const url=new URL("https://newsdata.io/api/2/news");
+  url.searchParams.set("apikey",key);
+  url.searchParams.set("q","stock market OR Federal Reserve OR tariffs OR earnings");
+  url.searchParams.set("language","en");
+  url.searchParams.set("size","10");
+  const raw=objectValue(await jsonRequest("NewsData.io",fetchImpl,url));
+  const rows=Array.isArray(raw?.results)?raw.results:[];
+  return rows.map(objectValue).filter(Boolean).map((row)=>({
+    source:"NewsData.io",
+    kind:"news" as const,
+    label:textValue(row?.title)??"Market headline",
+    detail:textValue(row?.description),
+    publishedAt:textValue(row?.pubDate)??textValue(row?.pubdate),
+    url:textValue(row?.link),
+  }));
+}
+
+async function tiingo(
+  key:string,
+  fetchImpl:FetchLike,
+):Promise<ExtendedWallItem[]>{
+  const url=new URL("https://api.tiingo.com/tiingo/news");
+  url.searchParams.set("tickers","SPY,QQQ,NVDA,AAPL,MSFT");
+  url.searchParams.set("limit","10");
+  const raw=await jsonRequest("Tiingo",fetchImpl,url,{
+    headers:{Accept:"application/json",Authorization:"Token "+key},
+  });
+  const rows=Array.isArray(raw)?raw:[];
+  return rows.map(objectValue).filter(Boolean).map((row)=>({
+    source:"Tiingo",
+    kind:"news" as const,
+    label:textValue(row?.title)??"Market headline",
+    detail:textValue(row?.description),
+    publishedAt:textValue(row?.publishedDate)??textValue(row?.crawlDate),
+    url:textValue(row?.url),
+  }));
+}
+
+async function bls(
+  key:string,
+  fetchImpl:FetchLike,
+  now:Date,
+):Promise<ExtendedWallItem[]>{
+  const endYear=now.getUTCFullYear();
+  const raw=objectValue(await jsonRequest(
+    "BLS",
+    fetchImpl,
+    "https://api.bls.gov/publicAPI/v2/timeseries/data/",
+    {
+      method:"POST",
+      headers:{Accept:"application/json","Content-Type":"application/json"},
+      body:JSON.stringify({
+        seriesid:["CUUR0000SA0","LNS14000000","CES0000000001"],
+        startyear:String(endYear-1),
+        endyear:String(endYear),
+        registrationkey:key,
+      }),
+    },
+  ));
+  const results=objectValue(raw?.Results);
+  const series=Array.isArray(results?.series)?results.series:[];
+  const labels:Record<string,{label:string;unit:string}>={
+    CUUR0000SA0:{label:"Consumer Price Index",unit:"index"},
+    LNS14000000:{label:"Unemployment Rate",unit:"%"},
+    CES0000000001:{label:"Nonfarm Payroll Employment",unit:"thousands"},
+  };
+  return series.map(objectValue).filter(Boolean).flatMap((row)=>{
+    const id=textValue(row?.seriesID);
+    const point=latestSeriesPoint(row);
+    if(!id||!point)return [];
+    const meta=labels[id]??{label:id,unit:""};
+    const item:ExtendedWallItem={
+      source:"U.S. Bureau of Labor Statistics",
+      kind:"macro",
+      label:meta.label,
+      value:numberValue(point.value),
+      unit:meta.unit,
+      detail:[textValue(point.periodName),textValue(point.year)].filter(Boolean).join(" "),
+    };
+    return [item];
+  });
+}
+
+async function bea(
+  key:string,
+  fetchImpl:FetchLike,
+  now:Date,
+):Promise<ExtendedWallItem[]>{
+  const url=new URL("https://apps.bea.gov/api/data/");
+  url.searchParams.set("UserID",key);
+  url.searchParams.set("method","GetData");
+  url.searchParams.set("datasetname","NIPA");
+  url.searchParams.set("TableName","T10101");
+  url.searchParams.set("Frequency","Q");
+  url.searchParams.set("Year",String(now.getUTCFullYear()));
+  url.searchParams.set("ResultFormat","JSON");
+  const raw=objectValue(await jsonRequest("BEA",fetchImpl,url));
+  const beaApi=objectValue(raw?.BEAAPI);
+  const results=objectValue(beaApi?.Results);
+  const data=Array.isArray(results?.Data)?results.Data:[];
+  const rows=data.map(objectValue).filter(Boolean);
+  const preferred=rows.find((row)=>textValue(row?.LineNumber)==="1")??rows[0];
+  if(!preferred)return [];
+  return [{
+    source:"U.S. Bureau of Economic Analysis",
+    kind:"macro",
+    label:textValue(preferred?.LineDescription)??"Gross Domestic Product",
+    value:numberValue(preferred?.DataValue),
+    unit:textValue(preferred?.UNIT_MULT)==="6"?"millions USD":null,
+    detail:[textValue(preferred?.TimePeriod),textValue(preferred?.CL_UNIT)].filter(Boolean).join(" · "),
+  }];
+}
+
+async function census(
+  key:string,
+  fetchImpl:FetchLike,
+  now:Date,
+):Promise<ExtendedWallItem[]>{
+  const url=new URL("https://api.census.gov/data/timeseries/eits/resconst");
+  url.searchParams.set("get","cell_value,data_type_code,time_slot_id,category_code,seasonally_adj");
+  url.searchParams.set("time","from "+now.getUTCFullYear());
+  url.searchParams.set("key",key);
+  const raw=await jsonRequest("Census",fetchImpl,url);
+  if(!Array.isArray(raw)||raw.length<2||!Array.isArray(raw[0]))return [];
+  const headers=raw[0] as unknown[];
+  const valueIndex=headers.findIndex((value)=>value==="cell_value");
+  const typeIndex=headers.findIndex((value)=>value==="data_type_code");
+  const timeIndex=headers.findIndex((value)=>value==="time");
+  return raw.slice(1,7).filter(Array.isArray).map((row)=>{
+    const array=row as unknown[];
+    return {
+      source:"U.S. Census Bureau",
+      kind:"macro" as const,
+      label:"Residential construction "+String(array[typeIndex]??"indicator"),
+      value:numberValue(array[valueIndex]),
+      unit:null,
+      detail:String(array[timeIndex]??""),
+    };
+  });
+}
+
+async function eia(
+  key:string,
+  fetchImpl:FetchLike,
+):Promise<ExtendedWallItem[]>{
+  const url=new URL("https://api.eia.gov/v2/seriesid/PET.RWTC.D");
+  url.searchParams.set("api_key",key);
+  const raw=objectValue(await jsonRequest("EIA",fetchImpl,url));
+  const response=objectValue(raw?.response);
+  const data=Array.isArray(response?.data)?response.data:[];
+  const row=data.map(objectValue).filter(Boolean)[0];
+  if(!row)return [];
+  return [{
+    source:"U.S. Energy Information Administration",
+    kind:"commodity",
+    label:"WTI crude oil spot",
+    symbol:"WTI",
+    value:numberValue(row.value)??numberValue(row.price),
+    unit:"USD/bbl",
+    detail:textValue(row.period),
+  }];
+}
+
+async function congress(
+  key:string,
+  fetchImpl:FetchLike,
+):Promise<ExtendedWallItem[]>{
+  const url=new URL("https://api.congress.gov/v3/bill");
+  url.searchParams.set("format","json");
+  url.searchParams.set("limit","10");
+  url.searchParams.set("api_key",key);
+  const raw=objectValue(await jsonRequest("Congress.gov",fetchImpl,url));
+  const rows=Array.isArray(raw?.bills)?raw.bills:[];
+  return rows.map(objectValue).filter(Boolean).map((row)=>({
+    source:"Congress.gov",
+    kind:"government" as const,
+    label:textValue(row?.title)??"Congressional bill",
+    detail:[
+      textValue(row?.type),
+      numberValue(row?.number)?.toString()??null,
+      textValue(objectValue(row?.latestAction)?.text),
+    ].filter(Boolean).join(" · "),
+    publishedAt:textValue(objectValue(row?.latestAction)?.actionDate),
+    url:textValue(row?.url),
+  }));
+}
+
+async function openFda(
+  key:string,
+  fetchImpl:FetchLike,
+):Promise<ExtendedWallItem[]>{
+  const url=new URL("https://api.fda.gov/drug/enforcement.json");
+  url.searchParams.set("api_key",key);
+  url.searchParams.set("limit","10");
+  url.searchParams.set("sort","report_date:desc");
+  const raw=objectValue(await jsonRequest("openFDA",fetchImpl,url));
+  const rows=Array.isArray(raw?.results)?raw.results:[];
+  return rows.map(objectValue).filter(Boolean).map((row)=>({
+    source:"openFDA",
+    kind:"regulatory" as const,
+    label:textValue(row?.product_description)??"FDA drug enforcement event",
+    detail:textValue(row?.reason_for_recall),
+    publishedAt:textValue(row?.report_date),
+    metadata:{
+      classification:textValue(row?.classification),
+      status:textValue(row?.status),
+      recallingFirm:textValue(row?.recalling_firm),
+    },
+  }));
+}
+
+async function alphaVantage(
+  key:string,
+  fetchImpl:FetchLike,
+):Promise<ExtendedWallItem[]>{
+  const url=new URL("https://www.alphavantage.co/query");
+  url.searchParams.set("function","GLOBAL_QUOTE");
+  url.searchParams.set("symbol","SPY");
+  url.searchParams.set("apikey",key);
+  const raw=objectValue(await jsonRequest("Alpha Vantage",fetchImpl,url));
+  const quote=objectValue(raw?.["Global Quote"]);
+  if(!quote)return [];
+  return [{
+    source:"Alpha Vantage",
+    kind:"market",
+    label:"SPY daily reference",
+    symbol:"SPY",
+    value:numberValue(quote["05. price"]),
+    unit:"USD",
+    changePct:numberValue(String(quote["10. change percent"]??"").replace("%","")),
+    detail:textValue(quote["07. latest trading day"]),
+  }];
+}
+
+async function metals(
+  key:string,
+  fetchImpl:FetchLike,
+):Promise<ExtendedWallItem[]>{
+  const url=new URL("https://api.metals.dev/v1/latest");
+  url.searchParams.set("api_key",key);
+  url.searchParams.set("currency","USD");
+  url.searchParams.set("unit","toz");
+  const raw=objectValue(await jsonRequest("Metals.dev",fetchImpl,url));
+  const metalsObject=objectValue(raw?.metals)??objectValue(raw?.rates)??{};
+  const names:Record<string,string>={
+    gold:"Gold",silver:"Silver",platinum:"Platinum",palladium:"Palladium",copper:"Copper",
+  };
+  return Object.entries(metalsObject).flatMap(([symbol,value])=>{
+    const clean=symbol.toLowerCase();
+    if(!(clean in names))return [];
+    const numeric=numberValue(value);
+    if(numeric==null)return [];
+    const item:ExtendedWallItem={
+      source:"Metals.dev",
+      kind:"commodity",
+      label:names[clean]!,
+      symbol:clean.toUpperCase(),
+      value:numeric,
+      unit:"USD/toz",
+      publishedAt:textValue(raw?.timestamp)??textValue(raw?.date),
+    };
+    return [item];
+  });
+}
+
+async function mediaStack(
+  key:string,
+  fetchImpl:FetchLike,
+):Promise<ExtendedWallItem[]>{
+  const url=new URL("https://api.apilayer.net/mediastack/v1/news");
+  url.searchParams.set("access_key",key);
+  url.searchParams.set("keywords","stock market,Federal Reserve,tariffs");
+  url.searchParams.set("countries","us");
+  url.searchParams.set("languages","en");
+  url.searchParams.set("limit","10");
+  const raw=objectValue(await jsonRequest("Mediastack",fetchImpl,url));
+  const rows=Array.isArray(raw?.data)?raw.data:[];
+  return rows.map(objectValue).filter(Boolean).map((row)=>({
+    source:"Mediastack",
+    kind:"news" as const,
+    label:textValue(row?.title)??"Market headline",
+    detail:textValue(row?.description),
+    publishedAt:textValue(row?.published_at),
+    url:textValue(row?.url),
+  }));
+}
+
+const SOURCES:SourceDefinition[]=[
+  {
+    id:"alpaca",name:"Alpaca IEX",scope:"fast",
+    keys:["ALPACA_API_KEY","ALPACA_API_KEY_ID"],
+    note:"IEX top-of-book quotes for liquid equity references.",
+    run:alpaca,
+  },
+  {
+    id:"coinMarketCap",name:"CoinMarketCap",scope:"fast",
+    keys:["COINMARKETCAP_API_KEY"],
+    note:"BTC, ETH and SOL market quotes.",
+    run:(key,fetchImpl)=>coinMarketCap(key,fetchImpl),
+  },
+  {
+    id:"fmp",name:"Financial Modeling Prep",scope:"news",
+    keys:["FMP_API_KEY"],
+    note:"Major-index snapshots, conservatively polled for the free quota.",
+    run:(key,fetchImpl)=>fmp(key,fetchImpl),
+  },
+  {
+    id:"gnews",name:"GNews",scope:"news",
+    keys:["GNEWS_API_KEY"],
+    note:"Independent market-news redundancy.",
+    run:(key,fetchImpl)=>gnews(key,fetchImpl),
+  },
+  {
+    id:"newsData",name:"NewsData.io",scope:"news",
+    keys:["NEWSDATA_API_KEY"],
+    note:"Delayed free-plan market/news redundancy.",
+    run:(key,fetchImpl)=>newsData(key,fetchImpl),
+  },
+  {
+    id:"tiingo",name:"Tiingo",scope:"news",
+    keys:["TIINGO_API_KEY"],
+    note:"Ticker-tagged financial-news corroboration.",
+    run:(key,fetchImpl)=>tiingo(key,fetchImpl),
+  },
+  {
+    id:"bls",name:"BLS",scope:"macro",
+    keys:["BLS_API_KEY","BLS_API-KEY"],
+    note:"CPI, unemployment and payroll reference series.",
+    run:bls,
+  },
+  {
+    id:"bea",name:"BEA",scope:"macro",
+    keys:["BEA_API_KEY"],
+    note:"Official NIPA/GDP data.",
+    run:bea,
+  },
+  {
+    id:"census",name:"Census",scope:"macro",
+    keys:["CENSUS_API_KEY"],
+    note:"Official Census economic-indicator context.",
+    run:census,
+  },
+  {
+    id:"eia",name:"EIA",scope:"macro",
+    keys:["EIA_API_KEY"],
+    note:"Official energy data, beginning with WTI spot.",
+    run:(key,fetchImpl)=>eia(key,fetchImpl),
+  },
+  {
+    id:"congress",name:"Congress.gov",scope:"macro",
+    keys:["CONGRESS_API_KEY","DATA_API_KEY"],
+    note:"Latest federal legislation from Congress.gov.",
+    run:(key,fetchImpl)=>congress(key,fetchImpl),
+  },
+  {
+    id:"openFda",name:"openFDA",scope:"macro",
+    keys:["OPENFDA_API_KEY"],
+    note:"FDA drug-enforcement events for biotech/pharma catalysts.",
+    run:(key,fetchImpl)=>openFda(key,fetchImpl),
+  },
+  {
+    id:"alphaVantage",name:"Alpha Vantage",scope:"daily",
+    keys:["ALPHAVANTAGE_API_KEY","ALPHA_VANTAGE_API_KEY"],
+    note:"Low-frequency SPY daily reference on the free quota.",
+    run:(key,fetchImpl)=>alphaVantage(key,fetchImpl),
+  },
+  {
+    id:"metals",name:"Metals.dev",scope:"daily",
+    keys:["METALD_API_KEY","METALS_API_KEY"],
+    note:"Low-frequency precious and industrial metals snapshot.",
+    run:(key,fetchImpl)=>metals(key,fetchImpl),
+  },
+  {
+    id:"mediastack",name:"Mediastack",scope:"daily",
+    keys:["MEDIASTACK_API_KEY"],
+    note:"Low-frequency news redundancy for the 100-request monthly quota.",
+    run:(key,fetchImpl)=>mediaStack(key,fetchImpl),
+  },
+];
+
+export function extendedSourceStatus(env:Environment):ExtendedSourceStatus[]{
+  return SOURCES.map((source)=>{
+    const configured=Boolean(firstEnv(env,source.keys));
+    return {
+      id:source.id,
+      name:source.name,
+      scope:source.scope,
+      configured,
+      active:configured,
+      note:source.note,
+    };
+  });
+}
+
+export async function collectExtendedWall(
+  env:Environment,
+  scope:ExtendedWallScope,
+  options:ExtendedWallOptions={},
+):Promise<ExtendedWallResult>{
+  const fetchImpl=options.fetchImpl??fetch;
+  const now=(options.now??(()=>new Date()))();
+  const selected=SOURCES.filter((source)=>source.scope===scope);
+  const items:ExtendedWallItem[]=[];
+  const failures:ExtendedWallFailure[]=[];
+
+  await Promise.all(selected.map(async(source)=>{
+    const key=firstEnv(env,source.keys);
+    if(!key)return;
+    try{
+      items.push(...await source.run(key,fetchImpl,now,env));
+    }catch(error){
+      failures.push({
+        source:source.name,
+        message:error instanceof Error?error.message:"provider request failed",
+      });
+    }
+  }));
+
+  return {
+    generatedAt:now.toISOString(),
+    scope,
+    items,
+    sources:extendedSourceStatus(env).filter((source)=>source.scope===scope),
+    failures,
+  };
+}
