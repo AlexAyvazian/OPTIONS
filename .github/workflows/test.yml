@@ -35,6 +35,10 @@ jobs:
           done
 
           test "$ready" -eq 1
-          curl --fail --silent http://127.0.0.1:3210/ | grep -q "<title>OptionGuard</title>"
-          test -z "$(curl --fail --silent http://127.0.0.1:3210/styles.css)"
-          test -z "$(curl --fail --silent http://127.0.0.1:3210/app.js)"
+          curl --fail --silent http://127.0.0.1:3210/ | grep -q "<title>Traders Receipts App</title>"
+          test -s public/index.html
+          test -s public/styles.css
+          test -s public/app.js
+          grep -q "<title>Traders Receipts App</title>" public/index.html
+          grep -q "intelligence-wall" public/styles.css
+          grep -q "TRADERS RECEIPTS" public/app.js
