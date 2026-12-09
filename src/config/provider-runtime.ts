@@ -76,7 +76,7 @@ export function createProviderRuntime(
   status.push(keyedStatus(
     "marketData",
     "MarketData.app",
-    "MARKETDATA_TOKEN or MARKETDATA_API_KEY",
+    "MARKETDATA_TOKEN",
     Boolean(marketData),
   ));
   if(marketData){
@@ -89,7 +89,7 @@ export function createProviderRuntime(
   status.push(keyedStatus(
     "twelveData",
     "Twelve Data",
-    "TWELVE_DATA_API_KEY or TWELVEDATA_API_KEY",
+    "TWELVE_DATA_API_KEY",
     Boolean(twelveData),
   ));
   if(twelveData){
@@ -110,7 +110,7 @@ export function createProviderRuntime(
   status.push(keyedStatus(
     "theNewsApi",
     "The News API",
-    "THE_NEWS_API_TOKEN or THENEWS_API_KEY",
+    "THE_NEWS_API_TOKEN",
     Boolean(newsToken),
   ));
   if(newsToken){
