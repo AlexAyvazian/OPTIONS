@@ -47,11 +47,11 @@ const GLOBE_GEOJSON_URL =
 
 const globeConfig:GlobeConfig = {
   pointSize:0.8,
-  globeColor:"#d8dde6",
-  emissive:"#ffffff",
-  emissiveIntensity:0.08,
-  shininess:1.05,
-  polygonColor:"rgba(255,255,255,0.90)",
+  globeColor:"#8e949d",
+  emissive:"#d9dde4",
+  emissiveIntensity:0.12,
+  shininess:1.35,
+  polygonColor:"rgba(248,249,252,0.97)",
   atmosphereColor:"#ffffff",
   atmosphereAltitude:0.09,
   arcTime:2100,
@@ -83,6 +83,7 @@ function LandingGlobe({paused,reducedMotion}:{paused:boolean;reducedMotion:boole
     material.emissive = new Color(globeConfig.emissive);
     material.emissiveIntensity = globeConfig.emissiveIntensity;
     material.shininess = globeConfig.shininess;
+    material.specular = new Color("#ffffff");
 
     const points = [
       ...new Map(
@@ -133,8 +134,9 @@ function LandingGlobe({paused,reducedMotion}:{paused:boolean;reducedMotion:boole
         if(cancelled||!Array.isArray(geo.features)) return;
         globe
           .hexPolygonsData(geo.features)
-          .hexPolygonResolution(3)
-          .hexPolygonMargin(0.7)
+          .hexPolygonResolution(4)
+          .hexPolygonMargin(0.32)
+          .hexPolygonAltitude(0.008)
           .hexPolygonColor(()=>globeConfig.polygonColor);
       })
       .catch(()=>{});
@@ -174,10 +176,10 @@ function LandingGlobe({paused,reducedMotion}:{paused:boolean;reducedMotion:boole
       gl={{alpha:true,antialias:true}}
       camera={{fov:50,near:0.1,far:1800,position}}
     >
-      <ambientLight color="#ffffff" intensity={0.82}/>
-      <directionalLight color="#ffffff" position={[-400,100,400]} intensity={1.18}/>
-      <directionalLight color="#f4f4f4" position={[-200,500,200]} intensity={1.05}/>
-      <pointLight color="#ffffff" position={[220,260,180]} intensity={0.95}/>
+      <ambientLight color="#ffffff" intensity={0.46}/>
+      <directionalLight color="#ffffff" position={[-420,120,360]} intensity={1.30}/>
+      <directionalLight color="#cfd5de" position={[-160,420,-220]} intensity={0.56}/>
+      <pointLight color="#ffffff" position={[240,220,220]} intensity={1.15}/>
       <primitive object={globe}/>
       <OrbitControls
         enablePan={false}

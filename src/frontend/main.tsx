@@ -6,7 +6,9 @@ import { LandingExperience } from "./LandingExperience.js";
 import { IntelligenceWall } from "./IntelligenceWall.js";
 
 function App(){
-  const [entered,setEntered]=useState(false);
+  const [entered,setEntered]=useState(
+    ()=>new URLSearchParams(window.location.search).get("wall")==="1",
+  );
 
   return (
     <div className="traders-receipts-app">
