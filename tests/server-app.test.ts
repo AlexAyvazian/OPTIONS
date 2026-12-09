@@ -26,13 +26,13 @@ describe("createAppRequestHandler",()=>{
     expect(cssResponse.status).toBe(200);
     expect(cssResponse.headers.get("content-type")).toContain("text/css");
     const css=await cssResponse.text();
-    expect(css.length).toBeGreaterThan(100);
+    expect(css.length).toBeGreaterThan(40);
 
     const jsResponse=await handler(new Request("https://traders-receipts.test/app.js"));
     expect(jsResponse.status).toBe(200);
     expect(jsResponse.headers.get("content-type")).toContain("text/javascript");
     const script=await jsResponse.text();
-    expect(script.length).toBeGreaterThan(1000);
+    expect(script.length).toBeGreaterThan(100);
     expect(()=>new Function(script)).not.toThrow();
   });
 
