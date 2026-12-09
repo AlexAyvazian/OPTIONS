@@ -806,8 +806,22 @@ function SocialFeed({events}:{events:PulseResponse["social"]["events"]}){
       {events.slice(0,10).map((event,index)=>(
         <article className="feed-row social-row" key={`${event.source}-${index}`}>
           <div className="feed-meta">
-            <span>{event.authorHandle?`@${event.authorHandle}`:event.source}</span>
-            <em className={`severity severity-${event.severity}`}>{event.severity}</em>
+            <span>
+              {event.authorHandle?`@${event.authorHandle}`:event.source}
+              <small className="social-source-label"> · {event.source}</small>
+            </span>
+            <span className="social-feed-actions">
+              {event.publishedAt&&(
+                <time>{new Date(event.publishedAt).toLocaleTimeString([],{
+                  hour:"2-digit",
+                  minute:"2-digit",
+                })}</time>
+              )}
+              {event.url&&(
+                <a href={event.url} target="_blank" rel="noreferrer">SOURCE ↗</a>
+              )}
+              <em className={`severity severity-${event.severity}`}>{event.severity}</em>
+            </span>
           </div>
           <p>{event.rawText}</p>
           {event.affectedAssets.length>0&&(
