@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
 } from "react";
 import {
   flexRender,
@@ -22,6 +23,7 @@ import {
   type Node,
 } from "@xyflow/react";
 import * as echarts from "echarts";
+import { apiUrl } from "./api";
 import {
   ColorType,
   LineSeries,
@@ -225,7 +227,7 @@ function usePolling<T>(url:string,intervalMs:number){
       controller?.abort();
       controller=new AbortController();
       try{
-        const response=await fetch(url,{
+        const response=await fetch(apiUrl(url),{
           headers:{Accept:"application/json"},
           signal:controller.signal,
           cache:"no-store",
@@ -267,7 +269,7 @@ function Panel({
 }:{
   title:string;
   eyebrow?:string;
-  children:React.ReactNode;
+  children:ReactNode;
   className?:string;
   status?:React.ReactNode;
 }){
@@ -766,7 +768,7 @@ export function IntelligenceWall({active}:{active:boolean}){
       controller?.abort();
       controller=new AbortController();
       try{
-        const response=await fetch(`/api/analyze?symbol=${encodeURIComponent(focusSymbol)}&social=realDonaldTrump`,{
+        const response=await fetch(apiUrl(`/api/analyze?symbol=${encodeURIComponent(focusSymbol)}&social=realDonaldTrump`),{
           signal:controller.signal,
           headers:{Accept:"application/json"},
           cache:"no-store",
