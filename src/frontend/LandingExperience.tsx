@@ -129,7 +129,7 @@ function LandingGlobe({paused,reducedMotion}:{paused:boolean;reducedMotion:boole
     let cancelled=false;
     fetch(GLOBE_GEOJSON_URL)
       .then((response)=>response.ok?response.json():Promise.reject(new Error("globe geometry unavailable")))
-      .then((geo:{features?:unknown[]})=>{
+      .then((geo:{features?:object[]})=>{
         if(cancelled||!Array.isArray(geo.features)) return;
         globe
           .hexPolygonsData(geo.features)
