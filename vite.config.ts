@@ -13,6 +13,7 @@ export default defineConfig({
       "@repo/smoothui/components/smooth-button":path.resolve(__dirname,"./src/components/smoothui/smooth-button/index.tsx"),
       "@smoothui/data/people":path.resolve(__dirname,"./src/smoothui-data/people.ts"),
       "@repo/smoothui/components/animated-list":path.resolve(__dirname,"./src/components/smoothui/animated-list/index.tsx"),
+      "@repo/smoothui/components/number-flow":path.resolve(__dirname,"./src/components/smoothui/number-flow/index.tsx"),
       "@repo/smoothui/components":path.resolve(__dirname,"./src/components/smoothui/tweet-card/index.tsx"),
       "@repo/smoothui-utils":path.resolve(__dirname,"./src/smoothui-utils/index.ts"),
     },
