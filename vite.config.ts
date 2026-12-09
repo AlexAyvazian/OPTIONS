@@ -7,6 +7,7 @@ export default defineConfig({
   plugins:[react(),tailwindcss()],
   resolve:{
     alias:{
+      "@":path.resolve(__dirname,"./src/magicui"),
       "@repo/smoothui/components/glass-card":path.resolve(__dirname,"./src/components/smoothui/glass-card/index.tsx"),
       "@repo/smoothui/components/smooth-button":path.resolve(__dirname,"./src/components/smoothui/smooth-button/index.tsx"),
       "@repo/smoothui-utils":path.resolve(__dirname,"./src/smoothui-utils/index.ts"),

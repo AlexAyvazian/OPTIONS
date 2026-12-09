@@ -1,180 +1,117 @@
-"use client";
+import { CalendarIcon, FileTextIcon } from "@radix-ui/react-icons"
+import { BellIcon, Share2Icon } from "lucide-react"
 
-import GlassCard from "@repo/smoothui/components/glass-card";
-import SmoothButton from "@repo/smoothui/components/smooth-button";
-import {
-  Pause,
-  Play,
-  Repeat,
-  Shuffle,
-  SkipBack,
-  SkipForward,
-} from "lucide-react";
-import { useState } from "react";
+import { cn } from "@/lib/utils"
+import { Calendar } from "@/components/ui/calendar"
+import AnimatedBeamMultipleOutputDemo from "@/registry/example/animated-beam-multiple-outputs"
+import AnimatedListDemo from "@/registry/example/animated-list-demo"
+import { BentoCard, BentoGrid } from "@/registry/magicui/bento-grid"
+import { Marquee } from "@/registry/magicui/marquee"
 
-const PROGRESS = 42;
+const files = [
+  {
+    name: "bitcoin.pdf",
+    body: "Bitcoin is a cryptocurrency invented in 2008 by an unknown person or group of people using the name Satoshi Nakamoto.",
+  },
+  {
+    name: "finances.xlsx",
+    body: "A spreadsheet or worksheet is a file made of rows and columns that help sort data, arrange data easily, and calculate numerical data.",
+  },
+  {
+    name: "logo.svg",
+    body: "Scalable Vector Graphics is an Extensible Markup Language-based vector image format for two-dimensional graphics with support for interactivity and animation.",
+  },
+  {
+    name: "keys.gpg",
+    body: "GPG keys are used to encrypt and decrypt email, files, directories, and whole disk partitions and to authenticate messages.",
+  },
+  {
+    name: "seed.txt",
+    body: "A seed phrase, seed recovery phrase or backup seed phrase is a list of words which store all the information needed to recover Bitcoin funds on-chain.",
+  },
+]
 
-const PHOTO =
-  "url(https://ik.imagekit.io/16u211libb/smoothui/scenes/cyan-tangerine.webp?tr=w-1200,h-800,f-auto) center/cover no-repeat";
-/** Saturated gradient over the right two thirds — the diagonal seam it forms
- * with the photo is the first hard edge the rim has to bend. */
-const VIVID =
-  "linear-gradient(140deg, oklch(0.7 0.2 28) 0%, oklch(0.58 0.22 318) 48%, oklch(0.72 0.14 205) 100%)";
-/** Hard black-and-white stripes, banded across the lower third so both
- * comparison panes cross the same ones below their text. A bent stripe at the
- * rim is impossible to argue with. */
-const STRIPES =
-  "repeating-linear-gradient(28deg, oklch(0.98 0 0) 0 18px, transparent 18px 44px, oklch(0.15 0 0) 44px 62px, transparent 62px 88px)";
+const features = [
+  {
+    Icon: FileTextIcon,
+    name: "Save your files",
+    description: "We automatically save your files as you type.",
+    href: "#",
+    cta: "Learn more",
+    className: "col-span-3 lg:col-span-1",
+    background: (
+      <Marquee
+        pauseOnHover
+        className="absolute top-10 [mask-image:linear-gradient(to_top,transparent_40%,#000_100%)] [--duration:20s]"
+      >
+        {files.map((f, idx) => (
+          <figure
+            key={idx}
+            className={cn(
+              "relative w-32 cursor-pointer overflow-hidden rounded-xl border p-4",
+              "border-gray-950/[.1] bg-gray-950/[.01] hover:bg-gray-950/[.05]",
+              "dark:border-gray-50/[.1] dark:bg-gray-50/[.10] dark:hover:bg-gray-50/[.15]",
+              "transform-gpu blur-[1px] transition-all duration-300 ease-out hover:blur-none"
+            )}
+          >
+            <div className="flex flex-row items-center gap-2">
+              <div className="flex flex-col">
+                <figcaption className="text-sm font-medium dark:text-white">
+                  {f.name}
+                </figcaption>
+              </div>
+            </div>
+            <blockquote className="mt-2 text-xs">{f.body}</blockquote>
+          </figure>
+        ))}
+      </Marquee>
+    ),
+  },
+  {
+    Icon: BellIcon,
+    name: "Notifications",
+    description: "Get notified when something happens.",
+    href: "#",
+    cta: "Learn more",
+    className: "col-span-3 lg:col-span-2",
+    background: (
+      <AnimatedListDemo className="absolute top-4 right-2 h-[300px] w-full scale-75 border-none [mask-image:linear-gradient(to_top,transparent_10%,#000_100%)] transition-all duration-300 ease-out group-hover:scale-90" />
+    ),
+  },
+  {
+    Icon: Share2Icon,
+    name: "Integrations",
+    description: "Supports 100+ integrations and counting.",
+    href: "#",
+    cta: "Learn more",
+    className: "col-span-3 lg:col-span-2",
+    background: (
+      <AnimatedBeamMultipleOutputDemo className="absolute top-4 right-2 h-[300px] border-none [mask-image:linear-gradient(to_top,transparent_10%,#000_100%)] transition-all duration-300 ease-out group-hover:scale-105" />
+    ),
+  },
+  {
+    Icon: CalendarIcon,
+    name: "Calendar",
+    description: "Use the calendar to filter your files by date.",
+    className: "col-span-3 lg:col-span-1",
+    href: "#",
+    cta: "Learn more",
+    background: (
+      <Calendar
+        mode="single"
+        selected={new Date(2022, 4, 11, 0, 0, 0)}
+        className="absolute top-10 right-0 origin-top scale-75 rounded-md border [mask-image:linear-gradient(to_top,transparent_40%,#000_100%)] transition-all duration-300 ease-out group-hover:scale-90"
+      />
+    ),
+  },
+]
 
-const SHADOWED = "[text-shadow:0_1px_3px_oklch(0_0_0/0.6)]";
-
-const GlassCardDemo = () => {
-  const [isPlaying, setIsPlaying] = useState(true);
-
+export default function BentoDemo() {
   return (
-    <div className="relative h-[420px] w-full overflow-hidden rounded-xl">
-      <div
-        aria-hidden="true"
-        className="absolute inset-0"
-        style={{ background: PHOTO }}
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0"
-        style={{
-          background: VIVID,
-          clipPath: "polygon(44% 0, 100% 0, 100% 100%, 18% 100%)",
-        }}
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0"
-        style={{
-          background: STRIPES,
-          clipPath: "polygon(0 68%, 100% 68%, 100% 100%, 0 100%)",
-        }}
-      />
-
-      <div className="relative flex size-full flex-col justify-center gap-4 p-5">
-        <GlassCard className="w-full" radius={28}>
-          <div className="flex items-center gap-3">
-            <div
-              aria-hidden="true"
-              className="size-14 shrink-0 rounded-lg bg-[url(https://ik.imagekit.io/16u211libb/smoothui/scenes/cobalt-pink.webp?tr=w-160,h-160,f-auto)] bg-center bg-cover ring-1 ring-white/25 ring-inset"
-            />
-            <div className="min-w-0 flex-1">
-              <p
-                className={`truncate font-semibold text-[0.9375rem] text-white tracking-tight ${SHADOWED}`}
-              >
-                Refraction Index
-              </p>
-              <p className={`truncate text-white/85 text-xs ${SHADOWED}`}>
-                Liquid Glass — Side A
-              </p>
-            </div>
-            <div className="flex shrink-0 items-center gap-0.5">
-              <SmoothButton
-                aria-label="Shuffle"
-                className="hidden text-white hover:bg-white/15 sm:inline-flex"
-                size="icon-sm"
-                variant="ghost"
-              >
-                <Shuffle />
-              </SmoothButton>
-              <SmoothButton
-                aria-label="Previous track"
-                className="text-white hover:bg-white/15"
-                size="icon-sm"
-                variant="ghost"
-              >
-                <SkipBack />
-              </SmoothButton>
-              <SmoothButton
-                aria-label={isPlaying ? "Pause" : "Play"}
-                color="neutral"
-                onClick={() => setIsPlaying((playing) => !playing)}
-                shape="pill"
-                size="icon-lg"
-                variant="solid"
-              >
-                {isPlaying ? <Pause /> : <Play />}
-              </SmoothButton>
-              <SmoothButton
-                aria-label="Next track"
-                className="text-white hover:bg-white/15"
-                size="icon-sm"
-                variant="ghost"
-              >
-                <SkipForward />
-              </SmoothButton>
-              <SmoothButton
-                aria-label="Repeat"
-                className="hidden text-white hover:bg-white/15 sm:inline-flex"
-                size="icon-sm"
-                variant="ghost"
-              >
-                <Repeat />
-              </SmoothButton>
-            </div>
-          </div>
-
-          <div className="mt-4">
-            <div
-              aria-label="Playback progress"
-              aria-valuemax={100}
-              aria-valuemin={0}
-              aria-valuenow={PROGRESS}
-              className="h-1 w-full overflow-hidden rounded-full bg-white/25"
-              role="progressbar"
-            >
-              <div
-                className="h-full rounded-full bg-white/90"
-                style={{ width: `${PROGRESS}%` }}
-              />
-            </div>
-            <div
-              className={`mt-1.5 flex justify-between text-[0.6875rem] text-white/80 tabular-nums ${SHADOWED}`}
-            >
-              <span>1:42</span>
-              <span>3:58</span>
-            </div>
-          </div>
-        </GlassCard>
-
-        <div className="flex gap-3">
-          <GlassCard
-            className="min-w-0 flex-1"
-            radius={22}
-            refraction={30}
-            rimWidth={18}
-          >
-            <p
-              className={`font-medium text-[0.8125rem] text-white ${SHADOWED}`}
-            >
-              refraction 30
-            </p>
-          </GlassCard>
-          <GlassCard
-            className="min-w-0 flex-1"
-            radius={22}
-            refraction={0}
-            rimWidth={18}
-          >
-            <p
-              className={`font-medium text-[0.8125rem] text-white ${SHADOWED}`}
-            >
-              refraction 0
-            </p>
-            <p
-              className={`mt-0.5 text-[0.6875rem] text-white/85 leading-relaxed ${SHADOWED}`}
-            >
-              Same blur, straight through.
-            </p>
-          </GlassCard>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default GlassCardDemo;
+    <BentoGrid>
+      {features.map((feature, idx) => (
+        <BentoCard key={idx} {...feature} />
+      ))}
+    </BentoGrid>
+  )
+}
