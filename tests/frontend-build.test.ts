@@ -5,20 +5,26 @@ describe("Traders Receipts production frontend",()=>{
   it("builds the renamed static application",()=>{
     const html=readFileSync("public/index.html","utf8");
     expect(html).toContain("<title>Traders Receipts App</title>");
-    expect(html).toContain('<div id="app"></div>');
     expect(html).toContain('data-app="traders-receipts"');
   });
 
-  it("builds the intelligence wall assets",()=>{
-    const css=readFileSync("public/styles.css","utf8");
-    const script=readFileSync("public/app.js","utf8");
+  it("builds the upstream publisher component surface",()=>{
+    const html=readFileSync("public/index.html","utf8");
 
-    expect(css.length).toBeGreaterThan(5_000);
-    expect(script.length).toBeGreaterThan(50_000);
-    expect(css).toContain(".tr-matrix-wash");
-    expect(css).toContain(".intelligence-wall");
-    expect(css).toContain("@keyframes matrix-wash");
-    expect(script).toContain("TRADERS RECEIPTS");
-    expect(script).toContain("LIVE MARKET INTELLIGENCE WALL");
+    expect(html).not.toContain("/src/frontend/main.tsx");
+    expect(html).toContain("tv-ticker-tape.js");
+    expect(html).toContain("tv-market-overview.js");
+    expect(html).toContain("tv-advanced-chart.js");
+    expect(html).toContain("tv-screener.js");
+    expect(html).toContain("tv-heatmap.js");
+    expect(html).toContain("tv-market-data.js");
+    expect(html).toContain("tv-world-market-summary.js");
+    expect(html).toContain("tv-news-feed.js");
+    expect(html).toContain("tv-economic-calendar.js");
+    expect(html).toContain("tv-economic-map.js");
+    expect(html).toContain("tv-technical-analysis.js");
+    expect(html).toContain("tv-company-profile.js");
+    expect(html).toContain("tv-seasonal-chart.js");
+    expect(html).toContain("embed-widget/financials");
   });
 });
