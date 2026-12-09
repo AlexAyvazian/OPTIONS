@@ -223,10 +223,15 @@ function ProviderMatrix({
   scopes:Array<ExtendedWallResponse|null>;
 }){
   const sources=useMemo(()=>{
-    const byId=new Map<string,SourceStatus&{failed:boolean}>();
+    const byId=new Map<string,SourceStatus&{failed:boolean;failureMessage:string|null}>();
     for(const scope of scopes){
       for(const source of scope?.sources??[]){
-        byId.set(source.id,{...source,failed:Boolean(scope?.failures.some((failure)=>failure.source===source.name))});
+        const failure=scope?.failures.find((candidate)=>candidate.source===source.name)??null;
+        byId.set(source.id,{
+          ...source,
+          failed:Boolean(failure),
+          failureMessage:failure?.message??null,
+        });
       }
     }
     return [...byId.values()];
@@ -235,11 +240,17 @@ function ProviderMatrix({
   return (
     <div className="provider-matrix">
       {sources.map((source)=>(
-        <div className={"provider-node "+(source.configured?(source.failed?"is-failed":"is-live"):"is-off")} key={source.id}>
+        <div
+          className={"provider-node "+(source.configured?(source.failed?"is-failed":"is-live"):"is-off")}
+          key={source.id}
+          title={source.failureMessage??source.note}
+        >
           <span className="provider-light"/>
           <div>
             <strong>{source.name}</strong>
-            <small>{source.scope.toUpperCase()} · {source.configured?(source.failed?"RETRYING":"CONNECTED"):"NO KEY"}</small>
+            <small>
+              {source.scope.toUpperCase()} · {source.configured?(source.failed?"FAILED":"LIVE"):"NO KEY"}
+            </small>
           </div>
         </div>
       ))}
@@ -254,10 +265,21 @@ export function ExtendedIntelligencePanels(){
   const macro=useExtendedWall("macro",7_200_000);
   const daily=useExtendedWall("daily",43_200_000);
 
-  const errors=[fast.error,news.error,macro.error,daily.error].filter(Boolean).length;
-  const configured=[fast.data,news.data,macro.data,daily.data]
-    .flatMap((scope)=>scope?.sources??[])
-    .filter((source)=>source.configured).length;
+  const scopeData=[fast.data,news.data,macro.data,daily.data];
+  const transportErrors=[fast.error,news.error,macro.error,daily.error].filter(Boolean).length;
+  const configuredById=new Map(
+    scopeData
+      .flatMap((scope)=>scope?.sources??[])
+      .filter((source)=>source.configured)
+      .map((source)=>[source.id,source] as const),
+  );
+  const failedNames=new Set(
+    scopeData.flatMap((scope)=>scope?.failures.map((failure)=>failure.source)??[]),
+  );
+  const configured=[...configuredById.values()];
+  const providerFailures=configured.filter((source)=>failedNames.has(source.name)).length;
+  const liveProviders=configured.length-providerFailures;
+  const failedProviders=providerFailures+transportErrors;
 
   return (
     <div className="extended-intel-grid">
@@ -292,7 +314,7 @@ export function ExtendedIntelligencePanels(){
         className="panel-providers"
         eyebrow="SOURCE HEALTH"
         title="Provider Matrix"
-        status={<span>{configured} CONNECTED · {errors} API ERRORS</span>}
+        status={<span>{liveProviders} LIVE · {failedProviders} FAILED</span>}
       >
         <ProviderMatrix scopes={[fast.data,news.data,macro.data,daily.data]}/>
       </Shell>
