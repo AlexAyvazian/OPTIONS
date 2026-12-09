@@ -9,6 +9,15 @@
     "declaration": false,
     "sourceMap": true
   },
-  "include": ["src/**/*.ts"],
+  "include": [
+    "src/api/**/*.ts",
+    "src/app/**/*.ts",
+    "src/cloudflare/**/*.ts",
+    "src/config/**/*.ts",
+    "src/core/**/*.ts",
+    "src/intelligence/**/*.ts",
+    "src/providers/**/*.ts",
+    "src/server/**/*.ts"
+  ],
   "exclude": ["tests/**/*.ts"]
 }
