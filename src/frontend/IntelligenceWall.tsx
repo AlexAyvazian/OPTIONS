@@ -218,6 +218,23 @@ type MarketBar={
   volume:number|null;
 };
 
+type MarketResponse={
+  generatedAt:string;
+  symbol:string;
+  bars:MarketBar[];
+  quote:null|{
+    price:number;
+    change:number|null;
+    changePct:number|null;
+    open:number|null;
+    high:number|null;
+    low:number|null;
+    previousClose:number|null;
+    timestamp:string|null;
+  };
+  failures:Array<{source:string;operation:string;message:string;status?:number}>;
+};
+
 function marketBarsFromAnalysis(analysis:AnalyzeResponse|null):MarketBar[]{
   const evidence=analysis?.snapshot?.evidence??[];
   const envelope=evidence.find((item)=>item.category==="market-bars"&&Array.isArray(item.data));
@@ -894,10 +911,16 @@ export function IntelligenceWall({active}:{active:boolean}){
     ?manualFocus
     :autoFocus;
   const focusItem=items.find((item)=>item.symbol===focusSymbol)??null;
+  const market=usePolling<MarketResponse>(
+    `/api/market?symbol=${encodeURIComponent(focusSymbol??"SPY")}`,
+    60_000,
+  );
   const [analysis,setAnalysis]=useState<AnalyzeResponse|null>(null);
   const [analysisError,setAnalysisError]=useState<string|null>(null);
   const [trace,setTrace]=useState<TracePoint[]>([]);
-  const marketBars=useMemo(()=>marketBarsFromAnalysis(analysis),[analysis]);
+  const analysisBars=useMemo(()=>marketBarsFromAnalysis(analysis),[analysis]);
+  const fastBars=market.data?.symbol===focusSymbol?market.data.bars:[];
+  const marketBars=fastBars.length>0?fastBars:analysisBars;
 
   useEffect(()=>{
     if(!focusSymbol){
@@ -1003,7 +1026,11 @@ export function IntelligenceWall({active}:{active:boolean}){
           className="panel-trace"
           eyebrow="LIVE PRICE"
           title={focusSymbol?`${focusSymbol} Trace`:"Priority Asset"}
-          status={focusItem?<span className={directionClass(focusItem.direction)}>{focusItem.direction.toUpperCase()} · {focusItem.score}</span>:undefined}
+          status={focusItem?(
+            <span className={directionClass(focusItem.direction)}>
+              {focusItem.direction.toUpperCase()} · {focusItem.score} · {marketBars.length||"…"} BARS
+            </span>
+          ):undefined}
         >
           <LiveTrace symbol={focusSymbol} bars={marketBars} points={trace}/>
         </Panel>
