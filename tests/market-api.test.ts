@@ -37,7 +37,7 @@ describe("createMarketHandler",()=>{
 
     expect(body.symbol).toBe("AMD");
     expect(body.bars).toHaveLength(2);
-    expect(body.bars[0]).toMatchObject({close:419,volume:1000});
+    expect(body.bars.at(-1)).toMatchObject({close:419,volume:1000});
     expect(body.quote).toMatchObject({
       price:419,
       change:-2,
