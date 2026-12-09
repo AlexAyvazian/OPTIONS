@@ -8,10 +8,10 @@ export default defineConfig({
   resolve:{
     alias:{
       "@":path.resolve(__dirname,"./src/aceternity"),
-      "@repo/smoothui/components":path.resolve(__dirname,"./src/components/smoothui/tweet-card/index.tsx"),
       "@repo/smoothui/components/pinned-list":path.resolve(__dirname,"./src/components/smoothui/pinned-list/index.tsx"),
       "@repo/smoothui/components/glass-card":path.resolve(__dirname,"./src/components/smoothui/glass-card/index.tsx"),
       "@repo/smoothui/components/smooth-button":path.resolve(__dirname,"./src/components/smoothui/smooth-button/index.tsx"),
+      "@repo/smoothui/components":path.resolve(__dirname,"./src/components/smoothui/tweet-card/index.tsx"),
       "@repo/smoothui-utils":path.resolve(__dirname,"./src/smoothui-utils/index.ts"),
     },
   },
