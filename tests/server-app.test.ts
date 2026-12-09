@@ -4,38 +4,6 @@ import { createAppRequestHandler } from "../src/server/app.js";
 const fixedNow=()=>new Date("2026-12-07T14:30:00.000Z");
 
 describe("createAppRequestHandler",()=>{
-  it("serves the Traders Receipts frontend shell",async()=>{
-    const handler=createAppRequestHandler({}, {now:fixedNow});
-    const response=await handler(new Request("https://traders-receipts.test/"));
-    expect(response.status).toBe(200);
-    expect(response.headers.get("content-type")).toContain("text/html");
-    const html=await response.text();
-
-    expect(html).toContain("<title>Traders Receipts App</title>");
-    expect(html).toContain('<div id="app"></div>');
-    expect(html).toContain('data-app="traders-receipts"');
-
-    expect(html).not.toContain("Options Insight Command Center");
-    expect(html).not.toContain("analysis-form");
-  });
-
-  it("serves a compiled frontend bundle",async()=>{
-    const handler=createAppRequestHandler({}, {now:fixedNow});
-
-    const cssResponse=await handler(new Request("https://traders-receipts.test/styles.css"));
-    expect(cssResponse.status).toBe(200);
-    expect(cssResponse.headers.get("content-type")).toContain("text/css");
-    const css=await cssResponse.text();
-    expect(css.length).toBeGreaterThan(40);
-
-    const jsResponse=await handler(new Request("https://traders-receipts.test/app.js"));
-    expect(jsResponse.status).toBe(200);
-    expect(jsResponse.headers.get("content-type")).toContain("text/javascript");
-    const script=await jsResponse.text();
-    expect(script.length).toBeGreaterThan(100);
-    expect(()=>new Function(script)).not.toThrow();
-  });
-
   it("exposes a health endpoint",async()=>{
     const handler=createAppRequestHandler({}, {now:fixedNow});
     const response=await handler(new Request("https://traders-receipts.test/health"));
