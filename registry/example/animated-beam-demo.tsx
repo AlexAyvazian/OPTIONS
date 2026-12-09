@@ -1,10 +1,7 @@
 "use client"
-
 import React, { forwardRef, useRef } from "react"
-
 import { cn } from "@/lib/utils"
 import { AnimatedBeam } from "@/registry/magicui/animated-beam"
-
 const Circle = forwardRef<
   HTMLDivElement,
   { className?: string; children?: React.ReactNode }
@@ -21,10 +18,8 @@ const Circle = forwardRef<
     </div>
   )
 })
-
 Circle.displayName = "Circle"
-
-export default function AnimatedBeamDemo() {
+export function AnimatedBeamDemo() {
   const containerRef = useRef<HTMLDivElement>(null)
   const div1Ref = useRef<HTMLDivElement>(null)
   const div2Ref = useRef<HTMLDivElement>(null)
@@ -33,7 +28,6 @@ export default function AnimatedBeamDemo() {
   const div5Ref = useRef<HTMLDivElement>(null)
   const div6Ref = useRef<HTMLDivElement>(null)
   const div7Ref = useRef<HTMLDivElement>(null)
-
   return (
     <div
       className="relative flex h-[300px] w-full items-center justify-center overflow-hidden p-10"
@@ -68,7 +62,6 @@ export default function AnimatedBeamDemo() {
           </Circle>
         </div>
       </div>
-
       <AnimatedBeam
         containerRef={containerRef}
         fromRef={div1Ref}
@@ -113,7 +106,6 @@ export default function AnimatedBeamDemo() {
     </div>
   )
 }
-
 const Icons = {
   notion: () => (
     <svg
