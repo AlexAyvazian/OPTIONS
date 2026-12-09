@@ -24,6 +24,7 @@ import {
 } from "@xyflow/react";
 import * as echarts from "echarts";
 import { apiUrl } from "./api.js";
+import { ExtendedIntelligencePanels } from "./ExtendedIntelligencePanels.js";
 import {
   ColorType,
   LineSeries,
@@ -929,6 +930,8 @@ export function IntelligenceWall({active}:{active:boolean}){
           <WorldClocks/>
         </Panel>
       </div>
+
+      <ExtendedIntelligencePanels/>
 
       <footer className="wall-footer">
         <span>LIVE DATA AUTO-REFRESH · NO MANUAL PROMPT REQUIRED</span>
