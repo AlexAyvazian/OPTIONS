@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Lightweight Charts™ example</title>
+	<script src="https://unpkg.com/lightweight-charts@5.3.0/dist/lightweight-charts.standalone.production.js"></script>
+	<style>
+		html, body { margin: 0; }
+		#container { width: 100%; height: 100vh; }
+	</style>
+</head>
+<body>
+	<div id="container"></div>
+	<script>
+		const { createChart, CandlestickSeries } = LightweightCharts;
+
+		const chartOptions = {
+			layout: {
+				textColor: 'white',
+				background: { type: 'solid', color: 'black' },
+			},
+			grid: {
+				vertLines: { color: '#2B2B43' },
+				horzLines: { color: '#2B2B43' },
+			},
+		};
+		const chart = createChart(document.getElementById('container'), chartOptions);
+
+		const series = chart.addSeries(CandlestickSeries, {
+			upColor: '#26a69a',
+			downColor: '#ef5350',
+			wickUpColor: '#26a69a',
+			wickDownColor: '#ef5350',
+			borderVisible: false,
+		});
+		series.setData(generateCandles());
+
+		chart.timeScale().fitContent();
+
+		// Sample data: a seeded random walk, so the chart looks the same on every load.
+		function generateCandles(count = 120) {
+			let seed = 7;
+			const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+			const day = 24 * 60 * 60;
+			let time = Date.UTC(2024, 0, 1) / 1000;
+			let close = 100;
+			const candles = [];
+			for (let i = 0; i < count; i++) {
+				const open = close;
+				close = open + (random() - 0.5) * 6;
+				const high = Math.max(open, close) + random() * 2.5;
+				const low = Math.min(open, close) - random() * 2.5;
+				candles.push({ time, open, high, low, close });
+				time += day;
+			}
+			return candles;
+		}
+	</script>
+</body>
+</html>
