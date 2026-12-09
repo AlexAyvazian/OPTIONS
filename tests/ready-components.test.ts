@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 describe("Traders Receipts ready-made component composition",()=>{
   it("builds the wall from the selected upstream component families",()=>{
     const wall=readFileSync("src/frontend/IntelligenceWall.tsx","utf8");
-    const ready=readFileSync("src/frontend/components/ReadyWallComponents.tsx","utf8");
+    const ready=readFileSync("src/frontend/ReadyWallComponents.tsx","utf8");
 
     expect(wall).toContain("ReadyWallComponents");
     expect(ready).toContain("GlassCard");
