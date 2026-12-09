@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { apiUrl } from "./api.js";
+import { ReadyAnimatedFeed, ReadyNumber, ReadyPanel } from "./ReadyWallComponents.js";
 
 type ExtendedWallScope="fast"|"news"|"macro"|"daily";
 
@@ -74,32 +75,7 @@ function useExtendedWall(scope:ExtendedWallScope,intervalMs:number){
   return {data,error};
 }
 
-function Shell({
-  title,
-  eyebrow,
-  status,
-  className,
-  children,
-}:{
-  title:string;
-  eyebrow:string;
-  status?:ReactNode;
-  className:string;
-  children:ReactNode;
-}){
-  return (
-    <section className={"intel-panel "+className}>
-      <header className="intel-panel-head">
-        <div>
-          <div className="intel-eyebrow">{eyebrow}</div>
-          <h2>{title}</h2>
-        </div>
-        {status&&<div className="intel-panel-status">{status}</div>}
-      </header>
-      <div className="intel-panel-body">{children}</div>
-    </section>
-  );
-}
+const Shell=ReadyPanel;
 
 function formatValue(item:ExtendedWallItem):string{
   if(item.value==null||!Number.isFinite(item.value))return "—";
@@ -141,7 +117,18 @@ function CrossAsset({
             <span>{item.symbol??item.label}</span>
             <small>{item.source}</small>
           </div>
-          <strong>{formatValue(item)}</strong>
+          <strong>
+            {item.value==null
+              ?"—"
+              :<>
+                <ReadyNumber
+                  value={item.value}
+                  decimals={Math.abs(item.value)>=1000?0:Math.abs(item.value)>=1?2:4}
+                />
+                {item.unit?<small className="ready-unit"> {item.unit}</small>:null}
+              </>
+            }
+          </strong>
           <em className={
             item.changePct==null
               ?""
@@ -175,46 +162,58 @@ function NewsWire({
     [news,daily],
   );
 
-  return (
-    <div className="news-wire">
-      {rows.map((item,index)=>(
-        <article key={item.source+"-"+item.label+"-"+index}>
-          <div className="news-source">
-            <span>{item.source}</span>
-            <time>{ageLabel(item.publishedAt)}</time>
-          </div>
-          {item.url?(
-            <a href={item.url} target="_blank" rel="noreferrer">{item.label}</a>
-          ):(
-            <h3>{item.label}</h3>
-          )}
-          {item.detail&&<p>{item.detail}</p>}
-        </article>
-      ))}
-      {rows.length===0&&<div className="panel-empty">News providers are synchronizing…</div>}
-    </div>
-  );
+  const items=rows.map((item,index)=>({
+    id:item.source+"-"+item.label+"-"+index,
+    content:(
+      <article className="ready-feed-card ready-news-card">
+        <div className="news-source">
+          <span>{item.source}</span>
+          <time>{ageLabel(item.publishedAt)}</time>
+        </div>
+        {item.url?(
+          <a href={item.url} target="_blank" rel="noreferrer">{item.label}</a>
+        ):(
+          <h3>{item.label}</h3>
+        )}
+        {item.detail&&<p>{item.detail}</p>}
+      </article>
+    ),
+  }));
+
+  return items.length
+    ?<ReadyAnimatedFeed items={items} maxVisible={10}/>
+    :<div className="panel-empty">News providers are synchronizing…</div>;
 }
 
 function MacroTape({data}:{data:ExtendedWallResponse|null}){
-  const items=data?.items??[];
-  return (
-    <div className="macro-tape">
-      {items.slice(0,18).map((item,index)=>(
-        <article key={item.source+"-"+item.label+"-"+index}>
-          <div className="macro-source">
-            <span>{item.kind.toUpperCase()}</span>
-            <small>{item.source}</small>
-          </div>
-          <h3>{item.label}</h3>
-          {item.value!=null&&<strong>{formatValue(item)}</strong>}
-          {item.detail&&<p>{item.detail}</p>}
-          {item.publishedAt&&<time>{item.publishedAt}</time>}
-        </article>
-      ))}
-      {items.length===0&&<div className="panel-empty">Official macro and regulatory feeds are synchronizing…</div>}
-    </div>
-  );
+  const rows=(data?.items??[]).slice(0,18);
+  const items=rows.map((item,index)=>({
+    id:item.source+"-"+item.label+"-"+index,
+    content:(
+      <article className="ready-feed-card ready-macro-card">
+        <div className="macro-source">
+          <span>{item.kind.toUpperCase()}</span>
+          <small>{item.source}</small>
+        </div>
+        <h3>{item.label}</h3>
+        {item.value!=null&&(
+          <strong>
+            <ReadyNumber
+              value={item.value}
+              decimals={Math.abs(item.value)>=1000?0:Math.abs(item.value)>=1?2:4}
+            />
+            {item.unit?<small className="ready-unit"> {item.unit}</small>:null}
+          </strong>
+        )}
+        {item.detail&&<p>{item.detail}</p>}
+        {item.publishedAt&&<time>{item.publishedAt}</time>}
+      </article>
+    ),
+  }));
+
+  return items.length
+    ?<ReadyAnimatedFeed items={items} maxVisible={10}/>
+    :<div className="panel-empty">Official macro and regulatory feeds are synchronizing…</div>;
 }
 
 function ProviderMatrix({
@@ -284,6 +283,7 @@ export function ExtendedIntelligencePanels(){
   return (
     <div className="extended-intel-grid">
       <Shell
+        id="news"
         className="panel-newswire"
         eyebrow="MULTI-SOURCE CORROBORATION"
         title="Live News Wire"
@@ -293,6 +293,7 @@ export function ExtendedIntelligencePanels(){
       </Shell>
 
       <Shell
+        id="macro"
         className="panel-macro"
         eyebrow="OFFICIAL DATA"
         title="Macro + Regulatory"
@@ -302,6 +303,7 @@ export function ExtendedIntelligencePanels(){
       </Shell>
 
       <Shell
+        id="global"
         className="panel-crossasset"
         eyebrow="CROSS-ASSET"
         title="Global Tape"
@@ -311,6 +313,7 @@ export function ExtendedIntelligencePanels(){
       </Shell>
 
       <Shell
+        id="providers"
         className="panel-providers"
         eyebrow="SOURCE HEALTH"
         title="Provider Matrix"
