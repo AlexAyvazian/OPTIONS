@@ -1,6 +1,7 @@
 import { createAnalyzeHandler } from "../api/analyze.js";
 import { createScanHandler } from "../api/scan.js";
 import { createPulseHandler } from "../api/pulse.js";
+import { createExtendedWallHandler } from "../api/extended-wall.js";
 import type {
   Environment,
   ProviderRuntimeOptions,
@@ -42,6 +43,7 @@ export function createAppRequestHandler(
   const analyzeHandler=createAnalyzeHandler(env,options);
   const scanHandler=createScanHandler(env,options);
   const pulseHandler=createPulseHandler(env,options);
+  const extendedWallHandler=createExtendedWallHandler(env,options);
   const gatewayUrl=value(env,"OPTIONGUARD_GATEWAY_URL");
   const gatewaySecret=value(env,"OPTIONGUARD_GATEWAY_SECRET");
   const fetchImpl=options.fetchImpl??fetch;
@@ -52,6 +54,7 @@ export function createAppRequestHandler(
       if(localPath==="/api/analyze") return analyzeHandler(request);
       if(localPath==="/api/scan") return scanHandler(request);
       if(localPath==="/api/pulse") return pulseHandler(request);
+      if(localPath==="/api/wall") return extendedWallHandler(request);
       const { createMonitorHandler }=await import("../api/monitor.js");
       return createMonitorHandler(env,options)(request);
     }
@@ -87,7 +90,7 @@ export function createAppRequestHandler(
   return async(request)=>{
     const url=new URL(request.url);
 
-    if(url.pathname==="/api/analyze"||url.pathname==="/api/monitor"||url.pathname==="/api/scan"||url.pathname==="/api/pulse"){
+    if(url.pathname==="/api/analyze"||url.pathname==="/api/monitor"||url.pathname==="/api/scan"||url.pathname==="/api/pulse"||url.pathname==="/api/wall"){
       return proxyGateway(request);
     }
 

@@ -48,6 +48,14 @@ function value(env:Environment,key:string):string|undefined{
   return candidate?candidate:undefined;
 }
 
+function firstValue(env:Environment,keys:string[]):string|undefined{
+  for(const key of keys){
+    const candidate=value(env,key);
+    if(candidate)return candidate;
+  }
+  return undefined;
+}
+
 function keyedStatus(
   id:ProviderId,
   name:string,
@@ -64,16 +72,26 @@ export function createProviderRuntime(
   const clients:EvidenceSnapshotClients={};
   const status:ProviderStatus[]=[];
 
-  const marketData=value(env,"MARKETDATA_TOKEN");
-  status.push(keyedStatus("marketData","MarketData.app","MARKETDATA_TOKEN",Boolean(marketData)));
+  const marketData=firstValue(env,["MARKETDATA_TOKEN","MARKETDATA_API_KEY"]);
+  status.push(keyedStatus(
+    "marketData",
+    "MarketData.app",
+    "MARKETDATA_TOKEN",
+    Boolean(marketData),
+  ));
   if(marketData){
     clients.marketData=createMarketDataClient({
       token:marketData,fetchImpl:options.fetchImpl,now:options.now,
     });
   }
 
-  const twelveData=value(env,"TWELVE_DATA_API_KEY");
-  status.push(keyedStatus("twelveData","Twelve Data","TWELVE_DATA_API_KEY",Boolean(twelveData)));
+  const twelveData=firstValue(env,["TWELVE_DATA_API_KEY","TWELVEDATA_API_KEY"]);
+  status.push(keyedStatus(
+    "twelveData",
+    "Twelve Data",
+    "TWELVE_DATA_API_KEY",
+    Boolean(twelveData),
+  ));
   if(twelveData){
     clients.twelveData=createTwelveDataClient({
       apiKey:twelveData,fetchImpl:options.fetchImpl,now:options.now,
@@ -88,8 +106,13 @@ export function createProviderRuntime(
     });
   }
 
-  const newsToken=value(env,"THE_NEWS_API_TOKEN");
-  status.push(keyedStatus("theNewsApi","The News API","THE_NEWS_API_TOKEN",Boolean(newsToken)));
+  const newsToken=firstValue(env,["THE_NEWS_API_TOKEN","THENEWS_API_KEY"]);
+  status.push(keyedStatus(
+    "theNewsApi",
+    "The News API",
+    "THE_NEWS_API_TOKEN",
+    Boolean(newsToken),
+  ));
   if(newsToken){
     clients.theNewsApi=createTheNewsApiClient({
       apiToken:newsToken,fetchImpl:options.fetchImpl,now:options.now,
