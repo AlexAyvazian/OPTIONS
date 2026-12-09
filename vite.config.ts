@@ -7,6 +7,7 @@ export default defineConfig({
   plugins:[react(),tailwindcss()],
   resolve:{
     alias:{
+      "@/components/smoothui/lib/animation":path.resolve(__dirname,"./src/components/smoothui/lib/animation.ts"),
       "@":path.resolve(__dirname,"./src/aceternity"),
       "@repo/smoothui/components/pinned-list":path.resolve(__dirname,"./src/components/smoothui/pinned-list/index.tsx"),
       "@repo/smoothui/components/glass-card":path.resolve(__dirname,"./src/components/smoothui/glass-card/index.tsx"),
