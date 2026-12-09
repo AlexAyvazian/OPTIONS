@@ -23,7 +23,7 @@ import {
   type Node,
 } from "@xyflow/react";
 import * as echarts from "echarts";
-import { apiUrl } from "./api";
+import { apiUrl } from "./api.js";
 import {
   ColorType,
   LineSeries,
