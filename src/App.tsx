@@ -1,151 +1,73 @@
 "use client";
 
-import type { PinnedListItem } from "@repo/smoothui/components/pinned-list";
-import PinnedList from "@repo/smoothui/components/pinned-list";
-import SmoothButton from "@repo/smoothui/components/smooth-button";
-import {
-  Figma,
-  FileText,
-  GitPullRequest,
-  Megaphone,
-  MessageCircle,
-  Rocket,
-  Star,
-  Users,
-} from "lucide-react";
+import type { AnimatedListItem } from "@repo/smoothui/components/animated-list";
+import AnimatedList from "@repo/smoothui/components/animated-list";
+import { somePeople } from "@smoothui/data/people";
 import { useState } from "react";
 
-const MAX_PINNED = 4;
+interface Activity {
+  avatar: string;
+  id: string;
+  message: string;
+  name: string;
+}
 
-const ITEMS: PinnedListItem[] = [
-  {
-    icon: <MessageCircle className="size-4" />,
-    id: "conv-nadia",
-    meta: "“Numbers are in — they look good.”",
-    title: "Nadia Ferreira",
-  },
-  {
-    icon: <Rocket className="size-4" />,
-    id: "team-launch",
-    meta: "8 members · active now",
-    title: "Launch War Room",
-  },
-  {
-    icon: <FileText className="size-4" />,
-    id: "doc-roadmap",
-    meta: "Edited yesterday by Hiro",
-    title: "Q3 Roadmap Draft",
-  },
-  {
-    icon: <GitPullRequest className="size-4" />,
-    id: "pr-registry",
-    meta: "#482 · 2 approvals, 1 change requested",
-    title: "feat: registry bundling",
-  },
-  {
-    icon: <Figma className="size-4" />,
-    id: "design-tokens",
-    meta: "3 new comments",
-    title: "Design tokens · v4",
-  },
-  {
-    icon: <Star className="size-4" />,
-    id: "conv-hiro",
-    meta: "“Shipping the fix tonight.”",
-    title: "Hiro Tanaka",
-  },
-  {
-    icon: <Users className="size-4" />,
-    id: "team-support",
-    meta: "12 members · 4 unread",
-    title: "Customer Support",
-  },
-  {
-    icon: <Megaphone className="size-4" />,
-    id: "chan-announcements",
-    meta: "Last post 3h ago",
-    title: "Announcements",
-  },
+const MESSAGES = [
+  "starred the repository",
+  "opened a pull request",
+  "left a comment",
+  "merged a branch",
+  "deployed to production",
+  "created a new project",
 ];
 
-const DEFAULT_PINNED = ["conv-nadia", "team-launch", "doc-roadmap"];
+const ACTIVITIES: Activity[] = somePeople(MESSAGES.length, 60).map(
+  (person, index) => ({
+    avatar: `${person.avatar}?tr=w-128,h-128,f-auto`,
+    id: person.id,
+    message: MESSAGES[index],
+    name: person.name,
+  })
+);
 
-export default function PinnedListDemo() {
-  const [pinned, setPinned] = useState<string[]>(DEFAULT_PINNED);
+const buildItems = (): AnimatedListItem[] =>
+  ACTIVITIES.map((activity) => ({
+    content: (
+      <div className="flex items-center gap-3 rounded-xl border border-foreground/10 bg-background px-3 py-2">
+        <img
+          alt={activity.name}
+          className="size-8 shrink-0 rounded-full object-cover"
+          height={32}
+          src={activity.avatar}
+          width={32}
+        />
+        <p className="text-foreground text-sm leading-snug">
+          <span className="font-medium">{activity.name}</span>{" "}
+          <span className="text-muted-foreground">{activity.message}</span>
+        </p>
+      </div>
+    ),
+    id: activity.id,
+  }));
+
+export default function AnimatedListDemo() {
+  const [items] = useState<AnimatedListItem[]>(buildItems);
+  const [lastClicked, setLastClicked] = useState<string | null>(null);
 
   return (
-    <div className="flex h-[26rem] w-full gap-4 overflow-hidden rounded-2xl border border-border bg-muted/30 p-4">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2.5">
-        <header className="flex shrink-0 items-baseline justify-between gap-3">
-          <h3 className="font-semibold text-base text-foreground tracking-tight">
-            Inbox
-          </h3>
-          <span className="text-muted-foreground text-xs tabular-nums">
-            {pinned.length} / {MAX_PINNED} pinned
-          </span>
-        </header>
-
-        <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-          <PinnedList
-            emptyPinnedMessage="Nothing pinned — pin a row to keep it up here."
-            items={ITEMS}
-            label="Inbox items"
-            maxPinned={MAX_PINNED}
-            onPinnedChange={setPinned}
-            pinnedIds={pinned}
-            showDivider
-          />
-        </div>
-      </div>
-
-      <aside className="hidden w-52 shrink-0 flex-col gap-3 rounded-xl border border-border bg-background/70 p-3 sm:flex">
-        <div />
-
-        <ul className="flex flex-col gap-1.5 text-muted-foreground text-xs">
-          <li className="flex items-center gap-1.5">
-            <kbd className="rounded border border-border bg-muted px-1.5 font-mono">
-              ↑
-            </kbd>
-            <kbd className="rounded border border-border bg-muted px-1.5 font-mono">
-              ↓
-            </kbd>
-            Move between rows
-          </li>
-          <li className="flex items-center gap-1.5">
-            <kbd className="rounded border border-border bg-muted px-1.5 font-mono">
-              P
-            </kbd>
-            Pin / unpin the focused row
-          </li>
-          <li className="flex items-center gap-1.5">
-            <kbd className="rounded border border-border bg-muted px-1.5 font-mono">
-              Home
-            </kbd>
-            <kbd className="rounded border border-border bg-muted px-1.5 font-mono">
-              End
-            </kbd>
-            First / last
-          </li>
-        </ul>
-
-        <div className="mt-auto flex flex-col gap-1.5">
-          <SmoothButton
-            onClick={() => setPinned(DEFAULT_PINNED)}
-            size="xs"
-            variant="outline"
-          >
-            Reset
-          </SmoothButton>
-          <SmoothButton
-            disabled={pinned.length === 0}
-            onClick={() => setPinned([])}
-            size="xs"
-            variant="ghost"
-          >
-            Unpin all
-          </SmoothButton>
-        </div>
-      </aside>
+    <div className="mx-auto w-full max-w-md px-4 py-8">
+      <AnimatedList
+        className="w-full"
+        feed
+        feedInterval={1400}
+        items={items}
+        maxVisible={4}
+        onItemClick={(id) => setLastClicked(id)}
+        pauseOnHover
+      />
+      <p aria-live="polite" className="mt-4 text-muted-foreground text-xs">
+        {lastClicked ? `You selected: ${lastClicked}` : null}
+      </p>
     </div>
   );
 }
