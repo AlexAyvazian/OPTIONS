@@ -1,16 +1,37 @@
 "use client";
 
-import SwitchboardCard from "@repo/smoothui/components/switchboard-card";
+import CountBadge from "@repo/smoothui/components/count-badge";
+import SmoothButton from "@repo/smoothui/components/smooth-button";
+import { Bell } from "lucide-react";
+import { useState } from "react";
 
-export default function SwitchboardCardDemo() {
+export default function CountBadgeDemo() {
+  const [count, setCount] = useState(5);
+
   return (
-    <SwitchboardCard
-      columns={14}
-      randomLights
-      rows={5}
-      subtitle="Build activity"
-      title="Deployments"
-      variant="default"
-    />
+    <div className="flex flex-col items-center gap-6">
+      <CountBadge count={count} variant="count">
+        <button className="rounded-xl bg-muted p-4" type="button">
+          <Bell className="h-8 w-8" />
+        </button>
+      </CountBadge>
+
+      <div className="flex gap-2">
+        <SmoothButton
+          onClick={() => setCount((c) => Math.max(0, c - 1))}
+          size="icon"
+          variant="outline"
+        >
+          −
+        </SmoothButton>
+        <SmoothButton
+          onClick={() => setCount((c) => c + 1)}
+          size="icon"
+          variant="outline"
+        >
+          +
+        </SmoothButton>
+      </div>
+    </div>
   );
 }

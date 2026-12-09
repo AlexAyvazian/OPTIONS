@@ -21,6 +21,7 @@ export default defineConfig({
       "@repo/smoothui/components/glow-hover-card":path.resolve(__dirname,"./src/components/smoothui/glow-hover-card/index.tsx"),
       "@repo/smoothui/components/border-beam":path.resolve(__dirname,"./src/components/smoothui/border-beam/index.tsx"),
       "@repo/smoothui/components/switchboard-card":path.resolve(__dirname,"./src/components/smoothui/switchboard-card/index.tsx"),
+      "@repo/smoothui/components/count-badge":path.resolve(__dirname,"./src/components/smoothui/count-badge/index.tsx"),
       "@repo/smoothui/components":path.resolve(__dirname,"./src/components/smoothui/tweet-card/index.tsx"),
       "@repo/smoothui-utils":path.resolve(__dirname,"./src/smoothui-utils/index.ts"),
     },
