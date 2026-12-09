@@ -3,6 +3,7 @@ import { createMonitorHandler } from "../api/monitor.js";
 import { createScanHandler } from "../api/scan.js";
 import { createPulseHandler } from "../api/pulse.js";
 import { createExtendedWallHandler } from "../api/extended-wall.js";
+import { createMarketHandler } from "../api/market.js";
 import type { Environment } from "../config/provider-runtime.js";
 
 type WorkerEnvironment=Environment & {
@@ -60,7 +61,7 @@ const worker={
       return withCors(json({status:"ok",service:"optionguard-gateway"},200),browserOrigin);
     }
 
-    if(url.pathname!=="/api/analyze"&&url.pathname!=="/api/monitor"&&url.pathname!=="/api/scan"&&url.pathname!=="/api/pulse"&&url.pathname!=="/api/wall"){
+    if(url.pathname!=="/api/analyze"&&url.pathname!=="/api/monitor"&&url.pathname!=="/api/scan"&&url.pathname!=="/api/pulse"&&url.pathname!=="/api/wall"&&url.pathname!=="/api/market"){
       return withCors(json({error:"not found"},404),browserOrigin);
     }
 
@@ -85,7 +86,9 @@ const worker={
             ?createPulseHandler(env)
             :url.pathname==="/api/wall"
               ?createExtendedWallHandler(env)
-              :createAnalyzeHandler(env);
+              :url.pathname==="/api/market"
+                ?createMarketHandler(env)
+                :createAnalyzeHandler(env);
     return withCors(await handler(request),browserOrigin);
   },
 };

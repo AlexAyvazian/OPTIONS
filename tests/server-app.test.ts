@@ -55,6 +55,17 @@ describe("createAppRequestHandler",()=>{
     expect(body.tradePlan.action).toBe("wait");
   });
 
+  it("delegates /api/market to the fast market route",async()=>{
+    const handler=createAppRequestHandler({}, {now:fixedNow});
+    const response=await handler(new Request("https://traders-receipts.test/api/market?symbol=AMD"));
+    expect(response.status).toBe(200);
+    const body=await response.json();
+    expect(body.symbol).toBe("AMD");
+    expect(body.bars).toEqual([]);
+    expect(body.quote).toBeNull();
+    expect(body.failures).toEqual([]);
+  });
+
   it("delegates /api/scan to the scanner route",async()=>{
     const handler=createAppRequestHandler({}, {now:fixedNow});
     const response=await handler(new Request("https://traders-receipts.test/api/scan?scope=invalid"));
