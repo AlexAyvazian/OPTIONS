@@ -13,6 +13,10 @@ const FX = [
   { code: "AUD", name: "Australian dollar", flag: "au" },
   { code: "HKD", name: "Hong Kong dollar", flag: "hk" },
   { code: "CNY", name: "Chinese yuan", flag: "cn" },
+  { code: "SGD", name: "Singapore dollar", flag: "sg" },
+  { code: "INR", name: "Indian rupee", flag: "in" },
+  { code: "KRW", name: "South Korean won", flag: "kr" },
+  { code: "BRL", name: "Brazilian real", flag: "br" },
 ] as const;
 
 const FX_ITEMS: OrbitalImageWheelItem[] = FX.map(({ code, name, flag }) => ({
@@ -68,7 +72,7 @@ export function DailyCurrencyWheel() {
   const valid = typeof value === "number" && Number.isFinite(value) && value > 0;
   return (
     <div className="fx-interaction">
-      <OrbitalImageWheel autoRotate autoRotateSpeed={10} items={FX_ITEMS} snap onRotationChange={handleRotation} />
+      <OrbitalImageWheel className="fx-orbital-wheel" autoRotate autoRotateSpeed={10} items={FX_ITEMS} snap onRotationChange={handleRotation} />
       <div className="fx-rate-label" aria-live="polite">
         <strong>{current.name} · {current.code}</strong>
         {valid ? <span>1 USD = {value.toLocaleString("en-US", { maximumFractionDigits: 5 })} {current.code}</span>

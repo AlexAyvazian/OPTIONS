@@ -6,13 +6,14 @@ function source(relative: string): string {
 }
 
 describe("restored component wall", () => {
-  it("serves a real browser entry with exactly six clean world watches and external country labels", () => {
+  it("serves a real browser entry with twelve full world watches and city/country captions", () => {
     const html = source("public/index.html");
     expect(html).toContain("<title>Traders Receipts App</title>");
-    expect(html.match(/data-watch-zone="/g)).toHaveLength(6);
-    for (const country of ["United States", "United Kingdom", "Germany", "Japan", "Hong Kong", "Australia"]) {
-      expect(html).toContain("<figcaption>" + country + "</figcaption>");
+    expect(html.match(/data-watch-zone="/g)).toHaveLength(12);
+    for (const city of ["New York City", "London", "Berlin", "Tokyo", "Hong Kong", "Sydney", "Brussels", "Beijing", "Toronto", "Singapore", "Mumbai", "Dubai"]) {
+      expect(html).toContain('<strong class="watch-city">' + city + "</strong>");
     }
+    expect(html).not.toContain('id="provider-tracker"');
     expect(html).toContain('id="kline-chart"');
     expect(html).not.toContain("glass");
   });

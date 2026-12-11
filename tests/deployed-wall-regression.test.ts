@@ -20,14 +20,14 @@ describe("PDF-reported deployed wall regressions", () => {
     expect(read("src/ui/tradingview-engine.ts")).toContain('from "lightweight-charts"');
   });
 
-  it("makes six analog watches legible and restores only the requested country labels below", () => {
+  it("keeps twelve complete analog watches with requested city and country labels below", () => {
     const watches = read("public/world-watches.js");
     expect(watches).toContain('original.series[0].anchor.show = false');
     expect(watches).toContain("axisLabel.fontSize");
     const css = read("public/styles.css");
-    expect(css).toMatch(/\.watch-unit\s*\{[^}]*max-width:\s*2(?:1|2|3)0px/s);
+    expect(css).toContain("max-width: 195px;");
     expect(css).toContain(".watch-unit figcaption");
-    expect(read("public/index.html").match(/data-watch-zone=/g)).toHaveLength(6);
+    expect(read("public/index.html").match(/data-watch-zone=/g)).toHaveLength(12);
   });
 
   it("does not leave an empty large financial chart when configured data are missing", () => {

@@ -2,12 +2,18 @@ import { originalClockOption } from "./clock-option.js";
 
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif';
 const zones = [
-  ["United States", "America/New_York"],
-  ["United Kingdom", "Europe/London"],
-  ["Germany", "Europe/Berlin"],
-  ["Japan", "Asia/Tokyo"],
-  ["Hong Kong", "Asia/Hong_Kong"],
-  ["Australia", "Australia/Sydney"],
+  ["New York City","United States","America/New_York"],
+  ["London","United Kingdom","Europe/London"],
+  ["Berlin","Germany","Europe/Berlin"],
+  ["Tokyo","Japan","Asia/Tokyo"],
+  ["Hong Kong","China","Asia/Hong_Kong"],
+  ["Sydney","Australia","Australia/Sydney"],
+  ["Brussels","Belgium","Europe/Brussels"],
+  ["Beijing","China","Asia/Shanghai"],
+  ["Toronto","Canada","America/Toronto"],
+  ["Singapore","Singapore","Asia/Singapore"],
+  ["Mumbai","India","Asia/Kolkata"],
+  ["Dubai","United Arab Emirates","Asia/Dubai"],
 ];
 
 function zonedClockTime(date, timeZone) {
@@ -32,7 +38,7 @@ export function mountWorldWatches() {
     return [];
   }
   const instances = [];
-  for (const [country, timeZone] of zones) {
+  for (const [city, country, timeZone] of zones) {
     const element = [...document.querySelectorAll("[data-watch-zone]")].find(
       (node) => node.dataset.watchZone === timeZone
     );
@@ -56,13 +62,13 @@ export function mountWorldWatches() {
           { name: "second", animation: second !== 0, data: [{ value: second }] },
         ],
       });
-      element.setAttribute("aria-label", country + " analog clock");
+      element.setAttribute("aria-label", city + ", " + country + " analog clock");
     };
     tick();
     const timer = setInterval(tick, 1000);
     const observer = new ResizeObserver(() => chart.resize());
     observer.observe(element);
-    instances.push({ chart, timer, observer, country });
+    instances.push({ chart, timer, observer, city, country });
   }
   if (status) status.textContent = "";
   return instances;
