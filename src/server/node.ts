@@ -56,6 +56,8 @@ const server = createServer(async (incoming, outgoing) => {
       "/styles.css": { path: "styles.css", mime: "text/css; charset=utf-8" },
       "/app.js": { path: "app.js", mime: "text/javascript; charset=utf-8" },
       "/chart-examples.js": { path: "chart-examples.js", mime: "text/javascript; charset=utf-8" },
+      "/live-chart.js": { path: "live-chart.js", mime: "text/javascript; charset=utf-8" },
+      "/tradingview-engine.js": { path: "tradingview-engine.js", mime: "text/javascript; charset=utf-8" },
       "/globe-intro.js": { path: "globe-intro.js", mime: "text/javascript; charset=utf-8" },
       "/clock-option.js": { path: "clock-option.js", mime: "text/javascript; charset=utf-8" },
       "/world-watches.js": { path: "world-watches.js", mime: "text/javascript; charset=utf-8" },
