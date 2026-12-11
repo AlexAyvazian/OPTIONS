@@ -80,6 +80,13 @@ export function DailyCurrencyWheel() {
   );
 }
 
+function formatQuoteObservation(value?: string | null): string {
+  if (!value || !Number.isFinite(Date.parse(value))) return "time unavailable";
+  return new Date(value).toLocaleString("en-US", {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+  });
+}
+
 function formatValue(value: number, unit?: string | null): string {
   return (unit === "USD" ? "$" : "") + value.toLocaleString("en-US", {
     maximumFractionDigits: value < 10 ? 4 : 2
@@ -122,7 +129,7 @@ export function MarketQuoteSlider() {
           <div key={item.source + ":" + (item.symbol ?? item.label) + ":" + index} className="quote-strip-item">
             <strong>{item.symbol || item.label}</strong>
             <span>{formatValue(item.value!, item.unit)}</span>
-            <small>{item.source}{item.publishedAt ? " · " + item.publishedAt : ""}</small>
+            <small>{item.source}{item.publishedAt ? " · " + formatQuoteObservation(item.publishedAt) : ""}</small>
           </div>
         ))}
       </InfiniteSlider>
