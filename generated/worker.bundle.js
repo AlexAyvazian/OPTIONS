@@ -4769,22 +4769,32 @@ async function newsData(key, fetchImpl) {
     url: textValue(row?.link)
   }));
 }
-async function tiingo(key, fetchImpl) {
-  const url = new URL("https://api.tiingo.com/tiingo/news");
-  url.searchParams.set("tickers", "SPY,QQQ,NVDA,AAPL,MSFT");
-  url.searchParams.set("limit", "10");
+async function tiingo(key, fetchImpl, now) {
+  const url = new URL("https://api.tiingo.com/tiingo/daily/SPY/prices");
+  const start = new Date(now.getTime() - 12 * 24 * 60 * 60 * 1e3).toISOString().slice(0, 10);
+  url.searchParams.set("startDate", start);
   const raw = await jsonRequest("Tiingo", fetchImpl, url, {
     headers: { Accept: "application/json", Authorization: "Token " + key }
   });
-  const rows3 = Array.isArray(raw) ? raw : [];
-  return rows3.map(objectValue).filter(Boolean).map((row) => ({
+  const rows3 = Array.isArray(raw) ? raw.map(objectValue).filter(Boolean) : [];
+  const ordered = rows3.filter((row) => textValue(row?.date) && numberValue(row?.close) != null).sort((a, b) => Date.parse(textValue(a?.date) ?? "") - Date.parse(textValue(b?.date) ?? ""));
+  const last = ordered.at(-1);
+  const previous = ordered.at(-2);
+  const close = numberValue(last?.close);
+  const previousClose = numberValue(previous?.close);
+  if (close == null || !last) throw new Error("Tiingo returned no usable end-of-day prices; check account access");
+  const changePct = previousClose != null && previousClose !== 0 ? (close - previousClose) / previousClose * 100 : null;
+  return [{
     source: "Tiingo",
-    kind: "news",
-    label: textValue(row?.title) ?? "Market headline",
-    detail: textValue(row?.description),
-    publishedAt: textValue(row?.publishedDate) ?? textValue(row?.crawlDate),
-    url: textValue(row?.url)
-  }));
+    kind: "market",
+    symbol: "SPY",
+    label: "SPY end-of-day close",
+    value: close,
+    unit: "USD",
+    changePct,
+    detail: "Tiingo end-of-day (not a live quote)",
+    publishedAt: textValue(last?.date)
+  }];
 }
 async function bls(key, fetchImpl, now) {
   const endYear = now.getUTCFullYear();
@@ -4803,6 +4813,10 @@ async function bls(key, fetchImpl, now) {
       })
     }
   ));
+  if (raw?.status === "REQUEST_FAILED") {
+    const problems = Array.isArray(raw.message) ? raw.message.filter((value2) => typeof value2 === "string").join("; ") : "request rejected";
+    throw new Error("BLS: " + problems.slice(0, 160));
+  }
   const results2 = objectValue(raw?.Results);
   const series = Array.isArray(results2?.series) ? results2.series : [];
   const labels = {
@@ -4825,6 +4839,41 @@ async function bls(key, fetchImpl, now) {
     };
     return [item];
   });
+}
+var blsCache = /* @__PURE__ */ new WeakMap();
+async function blsCautious(key, fetchImpl, now) {
+  let byKey = blsCache.get(fetchImpl);
+  if (!byKey) {
+    byKey = /* @__PURE__ */ new Map();
+    blsCache.set(fetchImpl, byKey);
+  }
+  let state = byKey.get(key);
+  if (!state) {
+    state = { until: 0, retryAfter: 0, items: [] };
+    byKey.set(key, state);
+  }
+  if (state.until > now.getTime()) return state.items;
+  if (state.pending) return state.pending;
+  if (state.retryAfter > now.getTime()) {
+    throw new Error("BLS HTTP 429; temporarily paused requests after provider rate limit");
+  }
+  const local = state;
+  const pending = bls(key, fetchImpl, now).then((items) => {
+    if (items.length === 0) throw new Error("BLS returned no usable series");
+    local.items = items;
+    local.until = now.getTime() + 2 * 60 * 60 * 1e3;
+    local.retryAfter = 0;
+    return items;
+  }).catch((error) => {
+    if (error instanceof Error && /\b429\b/.test(error.message)) {
+      local.retryAfter = now.getTime() + 10 * 60 * 1e3;
+    }
+    throw error;
+  }).finally(() => {
+    local.pending = void 0;
+  });
+  local.pending = pending;
+  return pending;
 }
 async function bea(key, fetchImpl, now) {
   const url = new URL("https://apps.bea.gov/api/data/");
@@ -4948,6 +4997,8 @@ async function alphaVantage(key, fetchImpl) {
   url.searchParams.set("outputsize", "compact");
   url.searchParams.set("apikey", key);
   const raw = objectValue(await jsonRequest("Alpha Vantage", fetchImpl, url));
+  const message = textValue(raw?.["Information"]) ?? textValue(raw?.["Note"]) ?? textValue(raw?.["Error Message"]);
+  if (message) throw new Error("Alpha Vantage: " + message.slice(0, 190));
   const series = objectValue(raw?.["Time Series (Daily)"]);
   if (!series) throw new Error("Alpha Vantage returned no daily time series");
   const latestDate2 = Object.keys(series).sort().at(-1);
@@ -5003,13 +5054,18 @@ async function metals(key, fetchImpl) {
   });
 }
 async function mediaStack(key, fetchImpl) {
-  const url = new URL("https://api.mediastack.com/news");
+  const url = new URL("https://api.mediastack.com/v1/news");
   url.searchParams.set("access_key", key);
   url.searchParams.set("keywords", "stock market,Federal Reserve,tariffs");
   url.searchParams.set("country", "us");
   url.searchParams.set("language", "en");
   url.searchParams.set("limit", "10");
   const raw = objectValue(await jsonRequest("Mediastack", fetchImpl, url));
+  const problem = objectValue(raw?.error);
+  if (problem) {
+    const info = textValue(problem.info) ?? textValue(problem.message) ?? textValue(problem.code) ?? "provider refused request";
+    throw new Error("Mediastack: " + info.slice(0, 180));
+  }
   const rows3 = Array.isArray(raw?.data) ? raw.data : [];
   const items = rows3.map(objectValue).filter(Boolean).map((row) => ({
     source: "Mediastack",
@@ -5066,10 +5122,10 @@ var SOURCES = [
   {
     id: "tiingo",
     name: "Tiingo",
-    scope: "news",
+    scope: "daily",
     keys: ["TIINGO_API_KEY"],
-    note: "Ticker-tagged financial-news corroboration.",
-    run: (key, fetchImpl) => tiingo(key, fetchImpl)
+    note: "SPY end-of-day reference; news endpoint returned 403 for this account.",
+    run: (key, fetchImpl, now) => tiingo(key, fetchImpl, now)
   },
   {
     id: "bls",
@@ -5077,7 +5133,7 @@ var SOURCES = [
     scope: "macro",
     keys: ["BLS_API_KEY", "BLS_API-KEY"],
     note: "CPI, unemployment and payroll reference series.",
-    run: bls
+    run: blsCautious
   },
   {
     id: "bea",
@@ -5283,6 +5339,12 @@ function failure(source, operation, error) {
 function createMarketHandler(env, options = {}) {
   const runtime = createProviderRuntime(env, options);
   const now = options.now ?? (() => /* @__PURE__ */ new Date());
+  const massiveKeys = Object.entries(env).filter(([name, value2]) => /^MASSIVE_API_KEY(?:_\d+)?$/.test(name) && Boolean(value2?.trim())).sort(([a], [b]) => {
+    if (a === "MASSIVE_API_KEY") return -1;
+    if (b === "MASSIVE_API_KEY") return 1;
+    return Number(a.match(/_(\d+)$/)?.[1] ?? 0) - Number(b.match(/_(\d+)$/)?.[1] ?? 0);
+  }).map(([, value2]) => value2.trim());
+  const massiveScanner = massiveKeys.length ? createMassiveScannerClient({ apiKeys: massiveKeys, fetchImpl: options.fetchImpl, now }) : null;
   return async (request) => {
     if (request.method.toUpperCase() !== "GET") {
       return json5({ error: "method not allowed" }, 405);
@@ -5293,6 +5355,7 @@ function createMarketHandler(env, options = {}) {
       return json5({ error: "symbol query parameter is required" }, 400);
     }
     let bars = [];
+    let barSource = null;
     let quote = null;
     const failures = [];
     const tasks = [];
@@ -5304,6 +5367,7 @@ function createMarketHandler(env, options = {}) {
             outputsize: 100
           });
           bars = barsFrom2(envelope.data);
+          if (bars.length > 0) barSource = "Twelve Data";
         } catch (error) {
           failures.push(failure("Twelve Data", "5-minute-bars", error));
         }
@@ -5320,14 +5384,38 @@ function createMarketHandler(env, options = {}) {
       })());
     }
     await Promise.all(tasks);
+    if (bars.length === 0 && massiveScanner) {
+      try {
+        const envelope = await massiveScanner.getTimeSeries(symbol, {
+          assetType: "stock",
+          interval: "5min",
+          outputsize: 100
+        });
+        bars = barsFrom2(envelope.data);
+        if (bars.length === 0) throw new Error("Massive returned no usable stock candlesticks");
+        barSource = "Massive";
+      } catch (error) {
+        failures.push(failure("Massive", "5-minute-bars", error));
+      }
+    }
     return json5({
       generatedAt: now().toISOString(),
       symbol,
       bars,
+      barSource,
       quote,
-      providerStatus: runtime.status.filter(
-        (provider) => provider.id === "twelveData" || provider.id === "finnhub"
-      ),
+      providerStatus: [
+        ...runtime.status.filter(
+          (provider) => provider.id === "twelveData" || provider.id === "finnhub"
+        ),
+        {
+          id: "massive",
+          name: "Massive",
+          configured: Boolean(massiveScanner),
+          missing: massiveScanner ? [] : ["MASSIVE_API_KEY"],
+          access: "scanner-and-chart-fallback"
+        }
+      ],
       failures
     });
   };
