@@ -30,8 +30,9 @@ describe("only user-selected components are actually mounted", () => {
 
   it("links real news and government announcements to the appropriate UI instead of fake activity", () => {
     const entry = read("src/ui/tracker-entry.tsx");
-    expect(entry).toContain("/api/wall?scope=news");
-    expect(entry).toContain("/api/wall?scope=macro");
+    expect(entry).toContain('loadScope("news")');
+    expect(entry).toContain("/api/wall?scope=");
+    expect(entry).toContain('loadScope("macro")');
     expect(entry).toContain("item.url");
     expect(entry).toContain("item.publishedAt");
     expect(entry).toContain("Provider");
