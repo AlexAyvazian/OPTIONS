@@ -37,6 +37,7 @@ function currencyIndexFromRotation(rotation: number, count: number) {
 
 export function DailyCurrencyWheel() {
   const [selection, setSelection] = useState(0);
+  const [hoverSelection, setHoverSelection] = useState<number | null>(null);
   const [rate, setRate] = useState<FxResponse | null>(null);
   const [error, setError] = useState("");
   const handleRotation = useCallback((rotation: number) => {
@@ -67,12 +68,32 @@ export function DailyCurrencyWheel() {
     return () => { active = false; clearInterval(interval); };
   }, []);
 
-  const current = FX[selection];
+  // The original OrbitalImageWheel reports rotation, not pointer-hovered items.
+  // Listen to its native flag buttons from the existing adapter; never edit the vendor source.
+  const pointToFlag = useCallback((target: EventTarget | null) => {
+    if (!(target instanceof Element)) return;
+    const button = target.closest("button[aria-label]");
+    if (!button) return;
+    const name = button.getAttribute("aria-label");
+    const index = FX_ITEMS.findIndex((flag) => flag.label === name);
+    if (index >= 0) setHoverSelection(index);
+  }, []);
+  const current = FX[hoverSelection ?? selection];
   const value = rate?.rates?.[current.code];
   const valid = typeof value === "number" && Number.isFinite(value) && value > 0;
   return (
-    <div className="fx-interaction">
-      <OrbitalImageWheel className="fx-orbital-wheel" autoRotate autoRotateSpeed={10} items={FX_ITEMS} snap onRotationChange={handleRotation} />
+    <div
+      className="fx-interaction"
+      onPointerOver={(event) => pointToFlag(event.target)}
+      onPointerLeave={() => setHoverSelection(null)}
+      onFocusCapture={(event) => pointToFlag(event.target)}
+      onBlurCapture={(event) => {
+        if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) {
+          setHoverSelection(null);
+        }
+      }}
+    >
+      <OrbitalImageWheel className="fx-orbital-wheel" activeId={hoverSelection == null ? undefined : FX[hoverSelection].code} autoRotate autoRotateSpeed={10} items={FX_ITEMS} snap onRotationChange={handleRotation} />
       <div className="fx-rate-label" aria-live="polite">
         <strong>{current.name} · {current.code}</strong>
         {valid ? <span>1 USD = {value.toLocaleString("en-US", { maximumFractionDigits: 5 })} {current.code}</span>
