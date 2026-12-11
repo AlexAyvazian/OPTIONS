@@ -267,3 +267,15 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
   .daily-fx { overflow-x: auto; }
   #floating-dock { width: 100%; overflow: visible; }
 }
+
+/* Market ticker is a continuously scrolling original Infinite Slider.
+   Constrain only the text in its source-linked items to prevent ISO timestamps
+   from becoming excessively wide and overlapping adjacent quote tiles. */
+#market-quote-slider .quote-strip-item { width: 204px; min-width: 204px; max-width: 204px; }
+#market-quote-slider .quote-strip-item small {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
