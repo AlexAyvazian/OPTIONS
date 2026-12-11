@@ -1,14 +1,13 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { DailyCurrencyWheel, MarketQuoteSlider } from "./market-extensions.js";
-import { Tracker, type Color } from "@tremor/react";
 import { FloatingDock } from "../../components/ui/floating-dock.js";
 import SwitchboardCard from "../../components/smoothui/switchboard-card/index.js";
 import { Marquee } from "../../registry/magicui/marquee.js";
 import { AnimatedBeamDemo } from "../../registry/example/animated-beam-demo.js";
 import { ClientTweetCard } from "../../components/smoothui/tweet-card/client.js";
 import {
-  IconHome, IconChartCandle, IconNews, IconActivity, IconWorld,
+  IconHome, IconChartCandle, IconNews, IconWorld,
   IconChartBar, IconArrowRight, IconClock,
 } from "@tabler/icons-react";
 
@@ -178,50 +177,6 @@ function GovernmentAndSocial() {
   );
 }
 
-type SourceCheck = { name: string; color: Color; tooltip: string };
-function ProviderTracker() {
-  const [checks, setChecks] = useState<SourceCheck[]>([]);
-  const [message, setMessage] = useState("Checking live provider responses…");
-  useEffect(() => {
-    let active = true;
-    const load = async () => {
-      const outcomes = await Promise.allSettled((["fast", "news", "macro"] as const).map(loadScope));
-      if (!active) return;
-      const records: SourceCheck[] = [];
-      for (let i = 0; i < outcomes.length; i += 1) {
-        const state = outcomes[i];
-        const scope = (["fast", "news", "macro"] as const)[i];
-        if (state.status === "rejected") {
-          records.push({ name: scope, color: "rose", tooltip: scope + ": provider endpoint could not be reached" });
-          continue;
-        }
-        const result = state.value;
-        for (const src of result.sources) {
-          const failed = result.failures.some((failure) => failure.source === src.name);
-          const returned = result.items.some((item) => item.source === src.name);
-          const status = failed ? "request failed" : returned ? "returned data" : src.configured ? "configured; no data verified" : "not configured";
-          records.push({
-            name: src.name,
-            color: (failed ? "rose" : returned ? "emerald" : src.configured ? "yellow" : "gray") as Color,
-            tooltip: src.name + ": " + status + " · " + asTime(result.generatedAt),
-          });
-        }
-      }
-      setChecks(records);
-      setMessage(records.length ? "Latest checks — green: data returned; yellow: configured without verified data; red: failed; gray: not configured."
-        : "No provider checks available.");
-    };
-    void load();
-    const timer = setInterval(load, 2 * 60_000);
-    return () => { active = false; clearInterval(timer); };
-  }, []);
-  return (
-    <>
-      {checks.length ? <Tracker data={checks} /> : <p className="source-message">{message}</p>}
-      <p className="source-message" role="status">{message}</p>
-    </>
-  );
-}
 function NativeDock() {
   const cls = "h-full w-full text-neutral-500 dark:text-neutral-300";
   const entries = [
@@ -229,7 +184,6 @@ function NativeDock() {
     { title: "Market indicators", href: "#market-indicators", icon: <IconChartCandle className={cls} /> },
     { title: "Market news", href: "#news-stream", icon: <IconNews className={cls} /> },
     { title: "Announcements", href: "#social-announcements", icon: <IconWorld className={cls} /> },
-    { title: "Provider tracker", href: "#provider-tracker", icon: <IconActivity className={cls} /> },
     { title: "Source demos", href: "#source-components", icon: <IconChartBar className={cls} /> },
   ];
   return <FloatingDock items={entries} />;
@@ -253,7 +207,6 @@ const mounts: Array<[string, React.ReactElement]> = [
   ["daily-currency-wheel", <DailyCurrencyWheel />],
   ["news-headlines", <NewsStream />],
   ["social-feed", <GovernmentAndSocial />],
-  ["tremor-tracker", <ProviderTracker />],
   ["floating-dock", <NativeDock />],
   ["selected-animations", <SelectedAnimations />],
 ];
