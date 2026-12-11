@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot } from "react-dom/client.js";
 import { Tracker, type Color } from "@tremor/react";
-import { FloatingDock } from "../../components/ui/floating-dock";
-import SwitchboardCard from "../../components/smoothui/switchboard-card";
-import { Marquee } from "../../registry/magicui/marquee";
-import { AnimatedBeamDemo } from "../../registry/example/animated-beam-demo";
-import { ClientTweetCard } from "../../components/smoothui/tweet-card/client";
+import { FloatingDock } from "../../components/ui/floating-dock.js";
+import SwitchboardCard from "../../components/smoothui/switchboard-card.js";
+import { Marquee } from "../../registry/magicui/marquee.js";
+import { AnimatedBeamDemo } from "../../registry/example/animated-beam-demo.js";
+import { ClientTweetCard } from "../../components/smoothui/tweet-card/client.js";
 import {
   IconHome, IconChartCandle, IconNews, IconActivity, IconWorld,
   IconChartBar, IconArrowRight, IconClock,
