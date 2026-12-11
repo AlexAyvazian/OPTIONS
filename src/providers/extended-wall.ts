@@ -480,7 +480,9 @@ async function congress(
   url.searchParams.set("format","json");
   url.searchParams.set("limit","30");
   url.searchParams.set("fromDateTime",new Date(cutoff).toISOString().replace(".000Z","Z"));
-  url.searchParams.set("sort","updateDate+desc");
+  // URLSearchParams encodes an actual space as +; a literal + becomes %2B
+  // and Congress.gov rejects the resulting sort expression.
+  url.searchParams.set("sort","updateDate desc");
   url.searchParams.set("api_key",key);
   const raw=objectValue(await jsonRequest("Congress.gov",fetchImpl,url));
   const rows=Array.isArray(raw?.bills)?raw.bills:[];
@@ -573,6 +575,53 @@ async function alphaVantage(
   }];
 }
 
+type AlphaCacheState={
+  until:number;
+  items:ExtendedWallItem[];
+  failure:string|null;
+  pending?:Promise<ExtendedWallItem[]>;
+};
+const alphaCache=new WeakMap<FetchLike,Map<string,AlphaCacheState>>();
+
+// Alpha Vantage has a small free daily quota. Cache completed daily values
+// and do not keep spending calls after its HTTP-200 quota response.
+async function alphaCautious(
+  key:string,
+  fetchImpl:FetchLike,
+  now:Date,
+):Promise<ExtendedWallItem[]>{
+  let entries=alphaCache.get(fetchImpl);
+  if(!entries){entries=new Map();alphaCache.set(fetchImpl,entries);}
+  let state=entries.get(key);
+  if(!state){
+    state={until:0,items:[],failure:null};
+    entries.set(key,state);
+  }
+  if(state.until>now.getTime()){
+    if(state.failure)throw new Error(state.failure);
+    return state.items;
+  }
+  if(state.pending)return state.pending;
+  const local=state;
+  const pending=alphaVantage(key,fetchImpl).then(items=>{
+    local.items=items;
+    local.failure=null;
+    local.until=now.getTime()+6*60*60*1000;
+    return items;
+  }).catch(error=>{
+    const message=error instanceof Error?error.message:String(error);
+    local.failure=message.replaceAll(key,"[redacted]");
+    const dailyLimit=/rate limit|requests per day|frequency has been exceeded/i.test(message);
+    const shortCooldown=10*60*1000;
+    local.until=dailyLimit
+      ?Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()+1,0,5)
+      :now.getTime()+shortCooldown;
+    throw error;
+  }).finally(()=>{local.pending=undefined;});
+  local.pending=pending;
+  return pending;
+}
+
 async function metals(
   key:string,
   fetchImpl:FetchLike,
@@ -610,9 +659,11 @@ async function mediaStack(
 ):Promise<ExtendedWallItem[]>{
   const url=new URL("https://api.mediastack.com/v1/news");
   url.searchParams.set("access_key",key);
-  url.searchParams.set("keywords","stock market,Federal Reserve,tariffs");
-  url.searchParams.set("country","us");
-  url.searchParams.set("language","en");
+  // Mediastack accepts plural countries/languages plus one broad category.
+  // The old comma-separated keyword filter and singular names returned no news.
+  url.searchParams.set("countries","us");
+  url.searchParams.set("languages","en");
+  url.searchParams.set("categories","business");
   url.searchParams.set("limit","10");
   const raw=objectValue(await jsonRequest("Mediastack",fetchImpl,url));
   const problem=objectValue(raw?.error);
@@ -710,7 +761,7 @@ const SOURCES:SourceDefinition[]=[
     id:"alphaVantage",name:"Alpha Vantage",scope:"daily",
     keys:["ALPHAVANTAGE_API_KEY","ALPHA_VANTAGE_API_KEY"],
     note:"Low-frequency SPY daily reference on the free quota.",
-    run:(key,fetchImpl)=>alphaVantage(key,fetchImpl),
+    run:(key,fetchImpl,now)=>alphaCautious(key,fetchImpl,now),
   },
   {
     id:"metals",name:"Metals.dev",scope:"daily",
@@ -759,7 +810,9 @@ export async function collectExtendedWall(
     }catch(error){
       failures.push({
         source:source.name,
-        message:error instanceof Error?error.message:"provider request failed",
+        message:error instanceof Error
+          ?error.message.replaceAll(key,"[redacted]").replaceAll(encodeURIComponent(key),"[redacted]")
+          :"provider request failed",
       });
     }
   }));
