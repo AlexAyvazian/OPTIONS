@@ -4841,7 +4841,32 @@ async function bls(key, fetchImpl, now) {
   });
 }
 var blsCache = /* @__PURE__ */ new WeakMap();
-async function blsCautious(key, fetchImpl, now) {
+async function fredBlsFallback(key, fetchImpl, now) {
+  const client = createFredClient({ apiKey: key, fetchImpl, now: () => now });
+  const series = [
+    { id: "UNRATE", label: "Unemployment Rate (seasonally adjusted)", unit: "%" },
+    { id: "CPIAUCSL", label: "Consumer Price Index (seasonally adjusted)", unit: "index 1982-84=100" },
+    { id: "PAYEMS", label: "Nonfarm Payroll Employment (seasonally adjusted)", unit: "thousands" }
+  ];
+  const rows3 = await Promise.all(series.map(async (spec) => {
+    const envelope = await client.getObservations(spec.id, { sortOrder: "desc", limit: 6 });
+    const latest = envelope.data.filter((row) => row.value != null && Number.isFinite(Date.parse(row.date))).sort((a, b) => Date.parse(b.date) - Date.parse(a.date))[0];
+    if (!latest || latest.value == null) throw new Error("FRED: no usable " + spec.id + " observations");
+    return {
+      source: "FRED (BLS series)",
+      kind: "macro",
+      label: spec.label,
+      symbol: spec.id,
+      value: latest.value,
+      unit: spec.unit,
+      detail: "BLS observation " + latest.date + " \xB7 served by FRED after BLS API rate limit",
+      publishedAt: latest.date + "T00:00:00.000Z",
+      metadata: { fallbackFrom: "BLS", seriesId: spec.id }
+    };
+  }));
+  return rows3;
+}
+async function blsCautious(key, fetchImpl, now, env) {
   let byKey = blsCache.get(fetchImpl);
   if (!byKey) {
     byKey = /* @__PURE__ */ new Map();
@@ -4858,18 +4883,26 @@ async function blsCautious(key, fetchImpl, now) {
     throw new Error("BLS HTTP 429; temporarily paused requests after provider rate limit");
   }
   const local = state;
-  const pending = bls(key, fetchImpl, now).then((items) => {
-    if (items.length === 0) throw new Error("BLS returned no usable series");
+  const pending = (async () => {
+    let items;
+    try {
+      items = await bls(key, fetchImpl, now);
+    } catch (error) {
+      if (!(error instanceof Error) || !/\b429\b/.test(error.message)) throw error;
+      local.retryAfter = now.getTime() + 10 * 60 * 1e3;
+      const fredKey = firstEnv(env, ["FRED_API_KEY"]);
+      if (!fredKey) throw error;
+      try {
+        items = await fredBlsFallback(fredKey, fetchImpl, now);
+      } catch {
+        throw error;
+      }
+    }
+    if (items.length === 0) throw new Error("BLS/FRED returned no usable series");
     local.items = items;
     local.until = now.getTime() + 2 * 60 * 60 * 1e3;
-    local.retryAfter = 0;
     return items;
-  }).catch((error) => {
-    if (error instanceof Error && /\b429\b/.test(error.message)) {
-      local.retryAfter = now.getTime() + 10 * 60 * 1e3;
-    }
-    throw error;
-  }).finally(() => {
+  })().finally(() => {
     local.pending = void 0;
   });
   local.pending = pending;
@@ -4947,7 +4980,6 @@ async function congress(key, fetchImpl, now) {
   url.searchParams.set("format", "json");
   url.searchParams.set("limit", "30");
   url.searchParams.set("fromDateTime", new Date(cutoff).toISOString().replace(".000Z", "Z"));
-  url.searchParams.set("sort", "updateDate desc");
   url.searchParams.set("api_key", key);
   const raw = objectValue(await jsonRequest("Congress.gov", fetchImpl, url));
   const rows3 = Array.isArray(raw?.bills) ? raw.bills : [];
@@ -5169,7 +5201,7 @@ var SOURCES = [
     scope: "macro",
     keys: ["BLS_API_KEY", "BLS_API-KEY"],
     note: "CPI, unemployment and payroll reference series.",
-    run: blsCautious
+    run: (key, fetchImpl, now, env) => blsCautious(key, fetchImpl, now, env)
   },
   {
     id: "bea",
