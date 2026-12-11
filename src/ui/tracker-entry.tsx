@@ -117,7 +117,7 @@ function SocialPulse() {
         const report = await response.json();
         if (!active) return;
         const events: SocialEvent[] = Array.isArray(report?.social?.events) ? report.social.events : [];
-        const topicsByUrl = new Map(events.filter((item) => validHttp(item.url)).map((item) => [item.url, item]));
+        const topicsByUrl = new Map<string, SocialEvent>(events.filter((item) => validHttp(item.url)).map((item): [string, SocialEvent] => [item.url!, item]));
         const evidence = Array.isArray(report?.snapshot?.evidence) ? report.snapshot.evidence : [];
         const rawPosts: SocialEvent[] = evidence
           .filter((item: any) => item?.category === "social-announcement" && Array.isArray(item.data))
