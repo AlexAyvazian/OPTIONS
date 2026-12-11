@@ -283,3 +283,14 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
 /* Browser-verified overlap fixes: no additional container or frame. */
 .globe-intro { z-index: 10000; isolation: isolate; }
 #floating-dock { grid-column: 1 / -1; justify-self: center; position: static; bottom: auto; z-index: auto; margin: 0; padding: 12px 0; }
+
+/* Fade the moving content at the edges, never change original marquee
+   or InfiniteSlider source logic/scrolling behavior or add visual frames. */
+#market-quote-slider { overflow: hidden; }
+#news-headlines { overflow: hidden; }
+#market-quote-slider > div:first-child,
+#news-headlines > div:first-child {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 30px, #000 calc(100% - 30px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 30px, #000 calc(100% - 30px), transparent 100%);
+}
+.source-headline { overflow-wrap: anywhere; }
