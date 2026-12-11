@@ -73,7 +73,7 @@ const server = createServer(async (incoming, outgoing) => {
       return;
     }
 
-    const chartAsset = method === "GET" ? url.pathname.match(/^\\/(examples\\/tradingview|charts\\/echarts)\\/([a-z0-9-]+)\\.js$/) : null;
+    const chartAsset = method === "GET" ? url.pathname.match(new RegExp("^/(examples/tradingview|charts/echarts)/([a-z0-9-]+)[.]js$")) : null;
     if (chartAsset) {
       try {
         const bytes = await readFile(new URL("../../public/" + chartAsset[1] + "/" + chartAsset[2] + ".js", import.meta.url));
