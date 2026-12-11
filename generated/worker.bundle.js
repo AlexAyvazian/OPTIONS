@@ -4947,7 +4947,7 @@ async function congress(key, fetchImpl, now) {
   url.searchParams.set("format", "json");
   url.searchParams.set("limit", "30");
   url.searchParams.set("fromDateTime", new Date(cutoff).toISOString().replace(".000Z", "Z"));
-  url.searchParams.set("sort", "updateDate+desc");
+  url.searchParams.set("sort", "updateDate desc");
   url.searchParams.set("api_key", key);
   const raw = objectValue(await jsonRequest("Congress.gov", fetchImpl, url));
   const rows3 = Array.isArray(raw?.bills) ? raw.bills : [];
@@ -5022,6 +5022,42 @@ async function alphaVantage(key, fetchImpl) {
     publishedAt: latestDate2 + "T00:00:00.000Z"
   }];
 }
+var alphaCache = /* @__PURE__ */ new WeakMap();
+async function alphaCautious(key, fetchImpl, now) {
+  let entries = alphaCache.get(fetchImpl);
+  if (!entries) {
+    entries = /* @__PURE__ */ new Map();
+    alphaCache.set(fetchImpl, entries);
+  }
+  let state = entries.get(key);
+  if (!state) {
+    state = { until: 0, items: [], failure: null };
+    entries.set(key, state);
+  }
+  if (state.until > now.getTime()) {
+    if (state.failure) throw new Error(state.failure);
+    return state.items;
+  }
+  if (state.pending) return state.pending;
+  const local = state;
+  const pending = alphaVantage(key, fetchImpl).then((items) => {
+    local.items = items;
+    local.failure = null;
+    local.until = now.getTime() + 6 * 60 * 60 * 1e3;
+    return items;
+  }).catch((error) => {
+    const message = error instanceof Error ? error.message : String(error);
+    local.failure = message.replaceAll(key, "[redacted]");
+    const dailyLimit = /rate limit|requests per day|frequency has been exceeded/i.test(message);
+    const shortCooldown = 10 * 60 * 1e3;
+    local.until = dailyLimit ? Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1, 0, 5) : now.getTime() + shortCooldown;
+    throw error;
+  }).finally(() => {
+    local.pending = void 0;
+  });
+  local.pending = pending;
+  return pending;
+}
 async function metals(key, fetchImpl) {
   const url = new URL("https://api.metals.dev/v1/latest");
   url.searchParams.set("api_key", key);
@@ -5056,9 +5092,9 @@ async function metals(key, fetchImpl) {
 async function mediaStack(key, fetchImpl) {
   const url = new URL("https://api.mediastack.com/v1/news");
   url.searchParams.set("access_key", key);
-  url.searchParams.set("keywords", "stock market,Federal Reserve,tariffs");
-  url.searchParams.set("country", "us");
-  url.searchParams.set("language", "en");
+  url.searchParams.set("countries", "us");
+  url.searchParams.set("languages", "en");
+  url.searchParams.set("categories", "business");
   url.searchParams.set("limit", "10");
   const raw = objectValue(await jsonRequest("Mediastack", fetchImpl, url));
   const problem = objectValue(raw?.error);
@@ -5181,7 +5217,7 @@ var SOURCES = [
     scope: "daily",
     keys: ["ALPHAVANTAGE_API_KEY", "ALPHA_VANTAGE_API_KEY"],
     note: "Low-frequency SPY daily reference on the free quota.",
-    run: (key, fetchImpl) => alphaVantage(key, fetchImpl)
+    run: (key, fetchImpl, now) => alphaCautious(key, fetchImpl, now)
   },
   {
     id: "metals",
@@ -5227,7 +5263,7 @@ async function collectExtendedWall(env, scope, options = {}) {
     } catch (error) {
       failures.push({
         source: source.name,
-        message: error instanceof Error ? error.message : "provider request failed"
+        message: error instanceof Error ? error.message.replaceAll(key, "[redacted]").replaceAll(encodeURIComponent(key), "[redacted]") : "provider request failed"
       });
     }
   }));
