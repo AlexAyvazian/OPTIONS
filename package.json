@@ -9,7 +9,7 @@
     "build": "npm run build:ui && npm run build:chart-examples && tsc -p tsconfig.build.json",
     "start": "node dist/server/node.js",
     "build:ui": "esbuild src/ui/tracker-entry.tsx --bundle --format=esm --platform=browser --target=es2022 --alias:@=. --jsx=automatic --minify --outfile=public/tracker.js && tailwindcss -c tailwind.config.cjs -i src/ui/tailwind.css -o public/tremor.css --minify",
-    "build:chart-examples": "mkdir -p public/charts/echarts public/examples/tradingview && cp examples/tradingview/*.js public/examples/tradingview/ && esbuild examples/echarts/*.ts --outdir=public/charts/echarts --platform=browser --format=esm --target=es2022 && esbuild examples/echarts/scatter-nutrients-matrix.js --bundle --alias:echarts=./public/echarts-global.js --platform=browser --format=esm --target=es2022 --outfile=public/charts/echarts/scatter-nutrients-matrix.js"
+    "build:chart-examples": "esbuild src/ui/tradingview-engine.ts --bundle --format=esm --platform=browser --target=es2022 --outfile=public/tradingview-engine.js && mkdir -p public/charts/echarts public/examples/tradingview && cp examples/tradingview/*.js public/examples/tradingview/ && esbuild examples/echarts/*.ts --outdir=public/charts/echarts --platform=browser --format=esm --target=es2022 && esbuild examples/echarts/scatter-nutrients-matrix.js --bundle --alias:echarts=./public/echarts-global.js --platform=browser --format=esm --target=es2022 --outfile=public/charts/echarts/scatter-nutrients-matrix.js"
   },
   "dependencies": {
     "@tremor/react": "3.18.7",
@@ -20,7 +20,8 @@
     "clsx": "^2.1.1",
     "tailwind-merge": "^3.4.0",
     "react-tweet": "^3.3.1",
-    "react-use-measure": "^2.1.7"
+    "react-use-measure": "^2.1.7",
+    "lightweight-charts": "5.3.0"
   },
   "devDependencies": {
     "@types/react": "^18.3.9",

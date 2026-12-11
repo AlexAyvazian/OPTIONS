@@ -60,12 +60,7 @@ if (select && host && message && section) {
   (async () => {
     try {
       if (chosen.library === "tv") {
-        const LightweightCharts = await import(
-          "https://cdn.jsdelivr.net/npm/lightweight-charts@5.3.0/dist/lightweight-charts.production.mjs"
-        );
-        for (const [name, value] of Object.entries(LightweightCharts)) {
-          window[name] = value;
-        }
+        await import("/tradingview-engine.js");
         // Preserve each original script and its required document.getElementById("container").
         await import("/examples/tradingview/" + chosen.id + ".js");
       } else {
