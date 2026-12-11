@@ -406,14 +406,27 @@ async function eia(
 async function congress(
   key:string,
   fetchImpl:FetchLike,
+  now:Date,
 ):Promise<ExtendedWallItem[]>{
+  const cutoff=now.getTime()-14*24*60*60*1000;
   const url=new URL("https://api.congress.gov/v3/bill");
   url.searchParams.set("format","json");
-  url.searchParams.set("limit","10");
+  url.searchParams.set("limit","30");
+  url.searchParams.set("fromDateTime",new Date(cutoff).toISOString().replace(".000Z","Z"));
+  url.searchParams.set("sort","updateDate+desc");
   url.searchParams.set("api_key",key);
   const raw=objectValue(await jsonRequest("Congress.gov",fetchImpl,url));
   const rows=Array.isArray(raw?.bills)?raw.bills:[];
-  return rows.map(objectValue).filter(Boolean).map((row)=>({
+  const marketRelated=/\b(financial|market|trading|investor|investment|securit(?:y|ies)|stock|bank(?:s|ing)?|inflation|monetary|federal reserve|interest rate|tariff|trade|tax(?:es|ation)?|fiscal|budget|energy|oil|natural gas|crypto|digital asset|semiconductor|housing|employment|labor|treasury)\b/i;
+  return rows.map(objectValue).filter(Boolean).filter((row)=>{
+    const action=objectValue(row?.latestAction);
+    const timestamp=Date.parse(textValue(action?.actionDate)??"");
+    const description=[textValue(row?.title),textValue(action?.text)].filter(Boolean).join(" ");
+    return Number.isFinite(timestamp)
+      && timestamp>=cutoff
+      && timestamp<=now.getTime()+24*60*60*1000
+      && marketRelated.test(description);
+  }).map((row)=>({
     source:"Congress.gov",
     kind:"government" as const,
     label:textValue(row?.title)??"Congressional bill",
@@ -610,7 +623,7 @@ const SOURCES:SourceDefinition[]=[
     id:"congress",name:"Congress.gov",scope:"macro",
     keys:["CONGRESS_API_KEY","DATA_API_KEY"],
     note:"Latest federal legislation from Congress.gov.",
-    run:(key,fetchImpl)=>congress(key,fetchImpl),
+    run:(key,fetchImpl,now)=>congress(key,fetchImpl,now),
   },
   {
     id:"openFda",name:"openFDA",scope:"macro",
