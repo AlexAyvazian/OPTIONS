@@ -58,6 +58,8 @@ const server = createServer(async (incoming, outgoing) => {
       "/clock-option.js": { path: "clock-option.js", mime: "text/javascript; charset=utf-8" },
       "/world-watches.js": { path: "world-watches.js", mime: "text/javascript; charset=utf-8" },
       "/kline-indicators.js": { path: "kline-indicators.js", mime: "text/javascript; charset=utf-8" },
+      "/tracker.js": { path: "tracker.js", mime: "text/javascript; charset=utf-8" },
+      "/tremor.css": { path: "tremor.css", mime: "text/css; charset=utf-8" },
     };
     const staticFile = method === "GET" ? staticFiles[url.pathname] : undefined;
     if (staticFile) {
