@@ -124,11 +124,13 @@ export function mountTechnicalIndicators() {
       const ticker = current.ticker.toUpperCase();
       try {
         const bars = await fetchBars(ticker);
+        host.dataset.empty = bars.length ? "false" : "true";
         callback(bars, false);
         status.textContent = bars.length
           ? ticker + " · " + bars.length + " five-minute candles · Twelve Data"
           : ticker + " · No market bars available. Configure the Twelve Data feed to populate the chart.";
       } catch (error) {
+        host.dataset.empty = "true";
         callback([], false);
         status.textContent = ticker + " · " + (error instanceof Error ? error.message : "Data unavailable");
       }
