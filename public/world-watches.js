@@ -41,6 +41,10 @@ export function mountWorldWatches() {
     const original = originalClockOption();
     // Global typography is the only change to the original ECharts watch face.
     original.series[0].axisLabel.fontFamily = FONT;
+    // Original demo adds a large "ECHARTS" brand path across the dial.
+    // Keep the supplied clock's hands/rim/face while honoring a clean watch face.
+    original.series[0].anchor.show = false;
+    original.series[0].axisLabel.fontSize = Math.min(28, Math.max(19, Math.round(element.clientWidth * 0.105)));
     chart.setOption(original);
     const tick = () => {
       const { hour, minute, second } = zonedClockTime(new Date(), timeZone);
