@@ -19,6 +19,15 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Verify exact Render static-site publish step
+        run: |
+          node --input-type=module -e "import { mkdirSync, writeFileSync } from 'node:fs'; import { APP_HTML, APP_CSS, APP_JS } from './dist/server/assets.js'; mkdirSync('public',{recursive:true}); writeFileSync('public/index.html',APP_HTML); writeFileSync('public/styles.css',APP_CSS); writeFileSync('public/app.js',APP_JS);"
+          test -s public/index.html
+          test -s public/styles.css
+          test -s public/app.js
+          grep -q "<title>Traders Receipts App</title>" public/index.html
+          grep -q "intelligence-wall" public/styles.css
+          grep -q "mountWorldWatches" public/app.js
       - name: Smoke-test production server
         run: |
           PORT=3210 node dist/server/node.js &
