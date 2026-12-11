@@ -118,7 +118,7 @@ function GovernmentAndSocial() {
         if (!active) return;
         // A market dashboard should not present 2007 acts or unrelated drug recalls as current catalysts.
         const recentCutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
-        const marketRelated = /\\b(financial|market|trading|investor|investment|securit(?:y|ies)|stock|bank(?:s|ing)?|inflation|monetary|federal reserve|interest rate|tariff|trade|tax(?:es|ation)?|fiscal|budget|energy|oil|natural gas|crypto|digital asset|semiconductor|housing|employment|labor|treasury)\\b/i;
+        const marketRelated = /\b(financial|market|trading|investor|investment|securit(?:y|ies)|stock|bank(?:s|ing)?|inflation|monetary|federal reserve|interest rate|tariff|trade|tax(?:es|ation)?|fiscal|budget|energy|oil|natural gas|crypto|digital asset|semiconductor|housing|employment|labor|treasury)\b/i;
         const official = macroData.items.filter((item) =>
           item.kind === "government" &&
           Boolean(item.label) &&
