@@ -381,7 +381,7 @@ async function blsCautious(
     local.retryAfter=0;
     return items;
   }).catch(error=>{
-    if(error instanceof Error && /\\b429\\b/.test(error.message)){
+    if(error instanceof Error && /\b429\b/.test(error.message)){
       local.retryAfter=now.getTime()+10*60*1000;
     }
     throw error;
