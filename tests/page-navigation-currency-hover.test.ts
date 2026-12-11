@@ -18,7 +18,7 @@ describe("standalone component wall pages", () => {
     const html = read("public/" + file);
     expect(html).toContain('id="' + mount + '"');
     expect(html).toContain('id="floating-dock"');
-    expect(html).toContain('src="./tracker.js"');
+    expect(html).toMatch(/src="\.\/tracker\.js\?v=[^"]+"/);
     expect(html).not.toContain("Original source demos");
   });
 
