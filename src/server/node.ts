@@ -55,6 +55,7 @@ const server = createServer(async (incoming, outgoing) => {
       "/index.html": { path: "index.html", mime: "text/html; charset=utf-8" },
       "/styles.css": { path: "styles.css", mime: "text/css; charset=utf-8" },
       "/app.js": { path: "app.js", mime: "text/javascript; charset=utf-8" },
+      "/chart-examples.js": { path: "chart-examples.js", mime: "text/javascript; charset=utf-8" },
       "/globe-intro.js": { path: "globe-intro.js", mime: "text/javascript; charset=utf-8" },
       "/clock-option.js": { path: "clock-option.js", mime: "text/javascript; charset=utf-8" },
       "/world-watches.js": { path: "world-watches.js", mime: "text/javascript; charset=utf-8" },
@@ -70,6 +71,20 @@ const server = createServer(async (incoming, outgoing) => {
       outgoing.setHeader("cache-control", "public, max-age=300");
       outgoing.end(bytes);
       return;
+    }
+
+    const chartAsset = method === "GET" ? url.pathname.match(/^\\/(examples\\/tradingview|charts\\/echarts)\\/([a-z0-9-]+)\\.js$/) : null;
+    if (chartAsset) {
+      try {
+        const bytes = await readFile(new URL("../../public/" + chartAsset[1] + "/" + chartAsset[2] + ".js", import.meta.url));
+        outgoing.statusCode = 200;
+        outgoing.setHeader("content-type", "text/javascript; charset=utf-8");
+        outgoing.setHeader("cache-control", "public, max-age=300");
+        outgoing.end(bytes);
+        return;
+      } catch {
+        // Fall through to the existing 404; never return unbuilt or arbitrary files.
+      }
     }
 
     const response = await app(
