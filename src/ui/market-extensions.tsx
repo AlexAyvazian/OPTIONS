@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import InfiniteSlider from "../../components/smoothui/components/infinite-slider.js";
 import OrbitalImageWheel, { type OrbitalImageWheelItem } from "../../components/smoothui/components/orbital-image-wheel.js";
 
+const apiBase = (document.querySelector<HTMLMetaElement>('meta[name="market-api-base"]')?.content ?? "").replace(/\/$/, "");
+
 const FX = [
   { code: "EUR", name: "Euro", flag: "eu" },
   { code: "GBP", name: "British pound", flag: "gb" },
@@ -91,7 +93,7 @@ export function MarketQuoteSlider() {
     let active = true;
     const update = async () => {
       try {
-        const response = await fetch("/api/wall?scope=fast", { headers: { Accept: "application/json" } });
+        const response = await fetch(apiBase + "/api/wall?scope=fast", { headers: { Accept: "application/json" } });
         if (!response.ok) throw new Error("HTTP " + response.status);
         const data: { items?: QuoteItem[]; generatedAt?: string } = await response.json();
         const quotes = (Array.isArray(data.items) ? data.items : [])
