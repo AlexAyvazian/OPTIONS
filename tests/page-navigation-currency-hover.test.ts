@@ -39,6 +39,7 @@ describe("hovered currency is the currency shown by the untouched SmoothUI wheel
   it("selects the actual hovered/focused flag and only falls back to top-of-wheel selection after pointer exit", () => {
     const adapter = read("src/ui/market-extensions.tsx");
     expect(adapter).toContain("onPointerOver");
+    expect(adapter).toContain("onPointerMove");
     expect(adapter).toContain("onPointerLeave");
     expect(adapter).toContain("onFocusCapture");
     expect(adapter).toContain("hoverSelection");
