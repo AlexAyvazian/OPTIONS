@@ -116,8 +116,15 @@ function GovernmentAndSocial() {
             .then((result) => result.ok ? result.json() : { social: { events: [] } }),
         ]);
         if (!active) return;
+        // A market dashboard should not present 2007 acts or unrelated drug recalls as current catalysts.
+        const recentCutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
+        const marketRelated = /\\b(financial|market|trading|investor|investment|securit(?:y|ies)|stock|bank(?:s|ing)?|inflation|monetary|federal reserve|interest rate|tariff|trade|tax(?:es|ation)?|fiscal|budget|energy|oil|natural gas|crypto|digital asset|semiconductor|housing|employment|labor|treasury)\\b/i;
         const official = macroData.items.filter((item) =>
-          (item.kind === "government" || item.kind === "regulatory") && Boolean(item.label)
+          item.kind === "government" &&
+          Boolean(item.label) &&
+          marketRelated.test(item.label + " " + (item.detail ?? "")) &&
+          Number.isFinite(Date.parse(item.publishedAt ?? "")) &&
+          Date.parse(item.publishedAt ?? "") >= recentCutoff
         );
         setMacro(official);
         const rows = Array.isArray(analyzeResponse?.social?.events) ? analyzeResponse.social.events : [];
@@ -147,7 +154,7 @@ function GovernmentAndSocial() {
               : <span>{item.label}</span>}
             <small>{item.source} · {asTime(item.publishedAt)}</small>
           </li>
-        ))}</ul> : <p className="source-message">No confirmed government or regulatory items available.</p>}
+        ))}</ul> : <p className="source-message">No recent market-relevant legislative announcements verified.</p>}
       </div>
       <div className="source-column">
         <h3>Public social announcements</h3>
