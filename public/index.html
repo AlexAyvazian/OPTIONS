@@ -10,10 +10,19 @@
   <link rel="stylesheet" href="./tremor.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/echarts@6.0.0/dist/echarts.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.1/dist/umd/klinecharts.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/globe.gl@2.45.3/dist/globe.gl.min.js"></script>
+  <script type="module" src="./globe-intro.js"></script>
   <script type="module" src="./app.js"></script>
   <script type="module" src="./tracker.js"></script>
 </head>
 <body>
+  <div id="globe-intro" class="globe-intro" hidden>
+    <div id="earth-globe" class="earth-globe" role="img" aria-label="Photoreal blue Earth globe with illustrative global market connections"></div>
+    <canvas id="matrix-canvas" class="matrix-canvas" aria-hidden="true"></canvas>
+    <p class="globe-caption">Global markets · illustrative connections, not trade flows</p>
+    <p data-globe-status class="globe-status" role="status"></p>
+    <button id="skip-intro" type="button">Skip intro</button>
+  </div>
   <main class="intelligence-wall">
     <header class="wall-heading">
       <p class="overline">TRADERS RECEIPTS</p>
