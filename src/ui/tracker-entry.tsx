@@ -117,21 +117,47 @@ function SocialPulse() {
         const report = await response.json();
         if (!active) return;
         const events: SocialEvent[] = Array.isArray(report?.social?.events) ? report.social.events : [];
-        const verified = events.filter((post) =>
+        const topicsByUrl = new Map(events.filter((item) => validHttp(item.url)).map((item) => [item.url, item]));
+        const evidence = Array.isArray(report?.snapshot?.evidence) ? report.snapshot.evidence : [];
+        const rawPosts: SocialEvent[] = evidence
+          .filter((item: any) => item?.category === "social-announcement" && Array.isArray(item.data))
+          .flatMap((item: any) => item.data.flatMap((row: any) => {
+            if (!row || typeof row !== "object") return [];
+            const event = topicsByUrl.get(row.url);
+            return [{
+              source: item.source,
+              authorHandle: typeof row.authorHandle === "string" ? row.authorHandle : null,
+              authorName: typeof row.authorName === "string" ? row.authorName : null,
+              timestamp: row.timestamp,
+              url: row.url,
+              rawText: row.text,
+              topics: event?.topics ?? [],
+              affectedAssets: event?.affectedAssets ?? [],
+            }];
+          }));
+        const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+        const verified = [...rawPosts, ...events].filter((post) =>
           post &&
           typeof post.rawText === "string" &&
           post.rawText.trim().length > 0 &&
           Number.isFinite(Date.parse(post.timestamp)) &&
+          Date.parse(post.timestamp) >= cutoff &&
           validHttp(post.url)
         );
         const unique = new Map<string, SocialEvent>();
-        for (const post of verified) if (post.url) unique.set(post.url, post);
+        for (const post of verified) if (post.url) {
+          const before = unique.get(post.url);
+          // Keep any market-context tags derived from the same actual post.
+          unique.set(post.url, before
+            ? { ...before, topics: before.topics?.length ? before.topics : post.topics, affectedAssets: before.affectedAssets?.length ? before.affectedAssets : post.affectedAssets }
+            : post);
+        }
         const sorted = [...unique.values()].sort((a, b) =>
           Date.parse(b.timestamp) - Date.parse(a.timestamp)
         );
         setPosts(sorted);
         setMessage(sorted.length
-          ? "Public posts · timestamps and linked originals; market topics are keyword matches, not trading signals."
+          ? "Public posts · linked originals and timestamps; related markets are keyword matches, not trading signals."
           : "No recent, verifiable social posts from the currently available feeds.");
       } catch (error) {
         if (active) setMessage("Social media unavailable: " +
