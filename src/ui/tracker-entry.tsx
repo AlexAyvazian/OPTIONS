@@ -137,7 +137,7 @@ function SocialPulse() {
             }];
           }));
         // Only present public posts with a plausible market catalyst as market intelligence.
-        const marketRelated = /\\b(stock|market|dow|nasdaq|tariff|trade|fed(?:eral reserve)?|interest|rates?|inflation|bank|oil|energy|china|war|iran|military|crypto|bitcoin|jobs|employment|unemployment|treasury|dollar|economy|economic|manufactur\\w*|export|sanction|tax|budget|semiconductor|chip|housing)\\b/i;
+        const marketRelated = /\b(stock|market|dow|nasdaq|tariff|trade|fed(?:eral reserve)?|interest|rates?|inflation|bank|oil|energy|china|war|iran|military|crypto|bitcoin|jobs|employment|unemployment|treasury|dollar|economy|economic|manufactur\w*|export|sanction|tax|budget|semiconductor|chip|housing)\b/i;
         const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
         const verified = [...rawPosts, ...events].filter((post) =>
           post &&
