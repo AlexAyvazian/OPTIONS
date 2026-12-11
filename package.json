@@ -19,7 +19,8 @@
     "motion": "^12.23.26",
     "clsx": "^2.1.1",
     "tailwind-merge": "^3.4.0",
-    "react-tweet": "^3.3.1"
+    "react-tweet": "^3.3.1",
+    "react-use-measure": "^2.1.7"
   },
   "devDependencies": {
     "@types/react": "^18.3.9",
