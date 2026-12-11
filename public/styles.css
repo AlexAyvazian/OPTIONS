@@ -56,8 +56,6 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
   margin-top: -3px;
   padding-bottom: 26px;
 }
-.tracker-section { margin-top: 42px; }
-.tracker-section .status { margin-bottom: 14px; }
 .technical-indicators {
   margin-top: 30px;
 }
@@ -168,7 +166,7 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
 .fx-rate-label strong { font-size: 16px; font-weight: 600; }
 .fx-rate-label span { font-size: 19px; font-variant-numeric: tabular-nums; }
 .fx-rate-label small { font-size: 11px; color: #747474; }
-@media (max-width: 430px) { .daily-fx { overflow-x: auto; } }
+@media (max-width: 430px) { .daily-fx { overflow: visible; } }
 
 /*
  * The wall arranges the copied, source-authentic components directly.
@@ -194,7 +192,6 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
 .daily-fx { grid-column: span 5; }
 .technical-indicators { grid-column: span 7; }
 .chart-examples-section { grid-column: span 5; }
-.tracker-section { grid-column: span 5; }
 .market-news { grid-column: span 7; }
 .social-announcements { grid-column: span 7; }
 .original-motion-demo { grid-column: span 5; }
@@ -244,7 +241,7 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
   .intelligence-wall { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 14px; row-gap: 26px; }
   .watches { grid-column: 1 / -1; }
   .daily-fx { grid-column: 1 / -1; }
-  .technical-indicators, .chart-examples-section, .tracker-section, .market-news, .social-announcements, .original-motion-demo { grid-column: 1 / -1; }
+  .technical-indicators, .chart-examples-section, .market-news, .social-announcements, .original-motion-demo { grid-column: 1 / -1; }
   .daily-fx .fx-interaction { align-items: flex-start; }
   #kline-chart { height: 460px; }
   #container { height: 460px; }
@@ -264,7 +261,7 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
   .watch-unit { width: 170px; max-width: 170px; height: 192px; }
   .watch-face { transform: scale(0.5); }
   .watch-unit figcaption { top: 170px; width: 170px; font-size: 11px; }
-  .daily-fx { overflow-x: auto; }
+  .daily-fx { overflow: visible; }
   #floating-dock { width: 100%; overflow: visible; }
 }
 
@@ -294,3 +291,64 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
   mask-image: linear-gradient(to right, transparent 0, #000 30px, #000 calc(100% - 30px), transparent 100%);
 }
 .source-headline { overflow-wrap: anywhere; }
+
+/*
+ * City labels and complete FX orbit.
+ * Source clock option and original orbital-image-wheel component are unchanged.
+ * Only their positions and responsive available space are configured here.
+ */
+.watches {
+  grid-column: span 8;
+  grid-template-columns: repeat(4, 195px);
+  justify-content: center;
+  column-gap: 12px;
+  row-gap: 10px;
+}
+.watch-unit {
+  width: 195px;
+  max-width: 195px;
+  height: 246px;
+}
+.watch-face { transform: scale(0.5735294118); }
+.watch-unit figcaption {
+  top: 195px;
+  width: 195px;
+  padding: 5px 0 0;
+  line-height: 1.3;
+}
+.watch-city, .watch-country { display: block; }
+.watch-city { font-size: 13px; font-weight: 600; }
+.watch-country { font-size: 11px; font-weight: 400; color: #777; margin-top: 3px; }
+
+.daily-fx { grid-column: span 4; overflow: visible; }
+.daily-fx .fx-interaction { align-items: center; overflow: visible; }
+.fx-orbital-wheel { isolation: isolate; overflow: visible; }
+.market-news { grid-column: 1 / -1; }
+
+@media (max-width: 1050px) {
+  .watches { grid-column: 1 / -1; grid-template-columns: repeat(4, 195px); }
+  .daily-fx { grid-column: 1 / -1; overflow: visible; }
+}
+@media (max-width: 840px) {
+  .watches { grid-template-columns: repeat(3, 195px); }
+}
+@media (max-width: 650px) {
+  .watches { grid-template-columns: repeat(2, 180px); gap: 10px 8px; }
+  .watch-unit { width: 180px; max-width: 180px; height: 227px; }
+  .watch-face { transform: scale(0.5294117647); }
+  .watch-unit figcaption { top: 180px; width: 180px; }
+}
+@media (max-width: 430px) {
+  .watches { grid-template-columns: repeat(2, 160px); gap: 9px 5px; }
+  .watch-unit { width: 160px; max-width: 160px; height: 210px; }
+  .watch-face { transform: scale(0.4705882353); }
+  .watch-unit figcaption { top: 160px; width: 160px; }
+  .fx-orbital-wheel { zoom: .78; }
+}
+@media (max-width: 360px) {
+  .watches { grid-template-columns: repeat(2, 142px); gap: 8px 5px; }
+  .watch-unit { width: 142px; max-width: 142px; height: 190px; }
+  .watch-face { transform: scale(0.4176470588); }
+  .watch-unit figcaption { top: 142px; width: 142px; }
+  .fx-orbital-wheel { zoom: .68; }
+}
