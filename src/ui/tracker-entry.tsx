@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { DailyCurrencyWheel, MarketQuoteSlider } from "./market-extensions.js";
 import { FloatingDock } from "../../components/ui/floating-dock.js";
 import { Marquee } from "../../registry/magicui/marquee.js";
+import { AnimatedList } from "../../registry/magicui/animated-list.js";
 import { ClientTweetCard } from "../../components/smoothui/tweet-card/client.js";
 import {
   IconChartCandle, IconNews, IconWorld,
@@ -139,7 +140,8 @@ function SocialPulse() {
         const verified = [...rawPosts, ...events].filter((post) =>
           post &&
           typeof post.rawText === "string" &&
-          post.rawText.trim().length > 0 &&
+          post.rawText.trim().length >= 28 &&
+          !/^(View (video|image)|RT:\s*https?:\/\/)/i.test(post.rawText.trim()) &&
           Number.isFinite(Date.parse(post.timestamp)) &&
           Date.parse(post.timestamp) >= cutoff &&
           validHttp(post.url)
@@ -171,7 +173,7 @@ function SocialPulse() {
 
   return (
     <>
-      <div className="social-post-grid">
+      <AnimatedList className="social-post-grid" delay={450}>
         {posts.slice(0, 10).map((post) => {
           const id = xPostId(post.url);
           if (id) return <ClientTweetCard key={post.url} id={id} />;
@@ -189,7 +191,7 @@ function SocialPulse() {
             </article>
           );
         })}
-      </div>
+      </AnimatedList>
       <p className="source-message" role="status">{message}</p>
     </>
   );
