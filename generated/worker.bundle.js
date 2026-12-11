@@ -4899,7 +4899,8 @@ async function blsCautious(key, fetchImpl, now, env) {
       } catch (fredError) {
         const status = fredError instanceof ProviderHttpError ? fredError.status : Number(/HTTP\s+(\d+)/.exec(fredError instanceof Error ? fredError.message : "")?.[1] ?? NaN);
         const code = Number.isFinite(status) ? "FRED HTTP " + status : "FRED unavailable";
-        throw new Error((error instanceof Error ? error.message : "BLS HTTP 429") + "; " + code + " fallback unavailable");
+        const safeReason = (fredError instanceof Error ? fredError.message : "request failed").replaceAll(fredKey, "[redacted]").replaceAll(encodeURIComponent(fredKey), "[redacted]").slice(0, 140);
+        throw new Error((error instanceof Error ? error.message : "BLS HTTP 429") + "; " + code + " fallback unavailable: " + safeReason);
       }
     }
     if (items.length === 0) throw new Error("BLS/FRED returned no usable series");
@@ -4983,7 +4984,7 @@ async function congress(key, fetchImpl, now) {
   const url = new URL("https://api.congress.gov/v3/bill");
   url.searchParams.set("format", "json");
   url.searchParams.set("limit", "30");
-  url.searchParams.set("fromDateTime", new Date(cutoff).toISOString().replace(".000Z", "Z"));
+  url.searchParams.set("fromDateTime", new Date(cutoff).toISOString().replace(/\.\d{3}Z$/, "Z"));
   url.searchParams.set("api_key", key);
   const raw = objectValue(await jsonRequest("Congress.gov", fetchImpl, url));
   const rows3 = Array.isArray(raw?.bills) ? raw.bills : [];
