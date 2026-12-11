@@ -55,6 +55,7 @@ const server = createServer(async (incoming, outgoing) => {
       "/index.html": { path: "index.html", mime: "text/html; charset=utf-8" },
       "/styles.css": { path: "styles.css", mime: "text/css; charset=utf-8" },
       "/app.js": { path: "app.js", mime: "text/javascript; charset=utf-8" },
+      "/globe-intro.js": { path: "globe-intro.js", mime: "text/javascript; charset=utf-8" },
       "/clock-option.js": { path: "clock-option.js", mime: "text/javascript; charset=utf-8" },
       "/world-watches.js": { path: "world-watches.js", mime: "text/javascript; charset=utf-8" },
       "/kline-indicators.js": { path: "kline-indicators.js", mime: "text/javascript; charset=utf-8" },
