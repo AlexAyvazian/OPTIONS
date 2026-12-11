@@ -126,11 +126,11 @@ export function createMarketHandler(
   // Keep the newer intraday Twelve Data feed primary; Massive is an optional
   // fallback when Twelve Data has no candles or reaches its quota.
   const massiveKeys=Object.entries(env)
-    .filter(([name,value])=>/^MASSIVE_API_KEY(?:_\\d+)?$/.test(name)&&Boolean(value?.trim()))
+    .filter(([name,value])=>/^MASSIVE_API_KEY(?:_\d+)?$/.test(name)&&Boolean(value?.trim()))
     .sort(([a],[b])=>{
       if(a==="MASSIVE_API_KEY")return -1;
       if(b==="MASSIVE_API_KEY")return 1;
-      return Number(a.match(/_(\\d+)$/)?.[1]??0)-Number(b.match(/_(\\d+)$/)?.[1]??0);
+      return Number(a.match(/_(\d+)$/)?.[1]??0)-Number(b.match(/_(\d+)$/)?.[1]??0);
     })
     .map(([,value])=>value!.trim());
   const massiveScanner=massiveKeys.length
