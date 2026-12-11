@@ -26,5 +26,10 @@
     "src/**/*.ts",
     "src/**/*.tsx",
     "tests/**/*.ts"
+  ],
+  "exclude": [
+    "src/ui/**/*.tsx",
+    "components/**/*.tsx",
+    "registry/**/*.tsx"
   ]
 }
