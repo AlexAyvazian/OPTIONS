@@ -6,9 +6,10 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.ui.json --noEmit",
-    "build": "npm run build:ui && tsc -p tsconfig.build.json",
+    "build": "npm run build:ui && npm run build:chart-examples && tsc -p tsconfig.build.json",
     "start": "node dist/server/node.js",
-    "build:ui": "esbuild src/ui/tracker-entry.tsx --bundle --format=esm --platform=browser --target=es2022 --alias:@=. --jsx=automatic --minify --outfile=public/tracker.js && tailwindcss -c tailwind.config.cjs -i src/ui/tailwind.css -o public/tremor.css --minify"
+    "build:ui": "esbuild src/ui/tracker-entry.tsx --bundle --format=esm --platform=browser --target=es2022 --alias:@=. --jsx=automatic --minify --outfile=public/tracker.js && tailwindcss -c tailwind.config.cjs -i src/ui/tailwind.css -o public/tremor.css --minify",
+    "build:chart-examples": "mkdir -p public/charts/echarts && esbuild examples/echarts/*.ts --outdir=public/charts/echarts --platform=browser --format=esm --target=es2022 && esbuild examples/echarts/scatter-nutrients-matrix.js --bundle --alias:echarts=./public/echarts-global.js --platform=browser --format=esm --target=es2022 --outfile=public/charts/echarts/scatter-nutrients-matrix.js"
   },
   "dependencies": {
     "@tremor/react": "3.18.7",
