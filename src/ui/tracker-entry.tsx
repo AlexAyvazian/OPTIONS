@@ -141,7 +141,7 @@ function SocialPulse() {
           post &&
           typeof post.rawText === "string" &&
           post.rawText.trim().length >= 28 &&
-          !/^(View (video|image)|RT:\\s*https?:\\/\\/)/i.test(post.rawText.trim()) &&
+          !/^(View (video|image)|RT:\s*https?:\/\/)/i.test(post.rawText.trim()) &&
           Number.isFinite(Date.parse(post.timestamp)) &&
           Date.parse(post.timestamp) >= cutoff &&
           validHttp(post.url)
