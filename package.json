@@ -6,11 +6,20 @@
   "scripts": {
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
-    "build": "tsc -p tsconfig.build.json",
-    "start": "node dist/server/node.js"
+    "build": "npm run build:ui && tsc -p tsconfig.build.json",
+    "start": "node dist/server/node.js",
+    "build:ui": "esbuild src/ui/tracker-entry.tsx --bundle --format=esm --platform=browser --target=es2022 --jsx=automatic --minify --outfile=public/tracker.js && tailwindcss -c tailwind.config.cjs -i src/ui/tailwind.css -o public/tremor.css --minify"
   },
-  "dependencies": {},
+  "dependencies": {
+    "@tremor/react": "3.18.7",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
   "devDependencies": {
+    "@types/react": "^18.3.9",
+    "@types/react-dom": "^18.3.0",
+    "esbuild": "^0.25.0",
+    "tailwindcss": "^3.4.17",
     "@types/node": "^24.0.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
