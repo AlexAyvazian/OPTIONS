@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <meta name="market-api-base" content="https://optionguard-api.optionguard-alex.workers.dev" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./tremor.css" />
+  <title>Price charts · Traders Receipts</title>
+  <script type="module" src="./live-chart.js"></script>
+  <script type="module" src="./tracker.js"></script>
+</head>
+<body>
+  <main class="intelligence-wall feature-page">
+    <header class="wall-heading">
+      <p class="overline">TRADERS RECEIPTS · LIVE PRICE CHARTS</p>
+      <h1>Price charts</h1>
+    </header>
+    <section class="chart-examples-section" id="chart-examples" aria-labelledby="chart-examples-heading">
+      <header class="section-heading">
+        <p class="overline">LIVE MARKET DATA</p>
+        <h2 id="chart-examples-heading">Price charts</h2>
+      </header>
+      <nav id="chart-symbols" class="chart-symbols" aria-label="Select market instrument">
+        <button type="button" data-market-symbol="SPY" aria-pressed="true">S&amp;P 500 · SPY</button>
+        <button type="button" data-market-symbol="QQQ" aria-pressed="false">Nasdaq 100 · QQQ</button>
+        <button type="button" data-market-symbol="DIA" aria-pressed="false">Dow · DIA</button>
+        <button type="button" data-market-symbol="IWM" aria-pressed="false">Russell 2000 · IWM</button>
+        <button type="button" data-market-symbol="AAPL" aria-pressed="false">AAPL</button>
+        <button type="button" data-market-symbol="MSFT" aria-pressed="false">MSFT</button>
+        <button type="button" data-market-symbol="NVDA" aria-pressed="false">NVDA</button>
+        <button type="button" data-market-symbol="TSLA" aria-pressed="false">TSLA</button>
+      </nav>
+      <p id="live-chart-status" class="source-message" role="status">Retrieving verified market candles…</p>
+      <div id="container" role="img" aria-label="TradingView candlestick chart using sourced market OHLC data"></div>
+      <p id="chart-attribution" class="source-message"><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a></p>
+    </section>
+    <nav id="floating-dock" aria-label="Traders Receipts page navigation"></nav>
+  </main>
+</body>
+</html>
