@@ -85,6 +85,7 @@ export function DailyCurrencyWheel() {
     <div
       className="fx-interaction"
       onPointerOver={(event) => pointToFlag(event.target)}
+      onPointerMove={(event) => pointToFlag(event.target)}
       onPointerLeave={() => setHoverSelection(null)}
       onFocusCapture={(event) => pointToFlag(event.target)}
       onBlurCapture={(event) => {
