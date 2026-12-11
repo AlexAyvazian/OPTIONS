@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <meta name="market-api-base" content="" />
+  <title>Traders Receipts App</title>
+  <link rel="stylesheet" href="./styles.css" />
+  <script defer src="https://cdn.jsdelivr.net/npm/echarts@6.0.0/dist/echarts.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.1/dist/umd/klinecharts.min.js"></script>
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main class="intelligence-wall">
+    <header class="wall-heading">
+      <p class="overline">TRADERS RECEIPTS</p>
+      <h1>World watches</h1>
+    </header>
+
+    <section aria-label="World market clocks" class="watches">
+      <figure class="watch-unit">
+        <div class="watch-face" data-watch-zone="America/New_York" role="img" aria-label="United States analog clock"></div>
+        <figcaption>United States</figcaption>
+      </figure>
+      <figure class="watch-unit">
+        <div class="watch-face" data-watch-zone="Europe/London" role="img" aria-label="United Kingdom analog clock"></div>
+        <figcaption>United Kingdom</figcaption>
+      </figure>
+      <figure class="watch-unit">
+        <div class="watch-face" data-watch-zone="Europe/Berlin" role="img" aria-label="Germany analog clock"></div>
+        <figcaption>Germany</figcaption>
+      </figure>
+      <figure class="watch-unit">
+        <div class="watch-face" data-watch-zone="Asia/Tokyo" role="img" aria-label="Japan analog clock"></div>
+        <figcaption>Japan</figcaption>
+      </figure>
+      <figure class="watch-unit">
+        <div class="watch-face" data-watch-zone="Asia/Hong_Kong" role="img" aria-label="Hong Kong analog clock"></div>
+        <figcaption>Hong Kong</figcaption>
+      </figure>
+      <figure class="watch-unit">
+        <div class="watch-face" data-watch-zone="Australia/Sydney" role="img" aria-label="Australia analog clock"></div>
+        <figcaption>Australia</figcaption>
+      </figure>
+    </section>
+    <p class="status" id="watch-status" role="status"></p>
+
+    <section aria-labelledby="technical-heading" class="technical-indicators">
+      <header class="section-heading">
+        <p class="overline">KLINECHART · TECHNICAL INDICATORS</p>
+        <h2 id="technical-heading">Market indicators</h2>
+      </header>
+      <div class="indicator-controls">
+        <form id="symbol-form" class="symbol-form">
+          <label for="symbol-input">Symbol</label>
+          <input id="symbol-input" name="symbol" type="text" value="SPY" maxlength="18" autocomplete="off" spellcheck="false" />
+          <button type="submit">Load</button>
+        </form>
+        <label for="overlay-indicator">Candle overlay</label>
+        <select id="overlay-indicator" aria-label="Candle overlay"><option>MA</option></select>
+        <label for="pane-indicator">Technical indicator</label>
+        <select id="pane-indicator" aria-label="Technical indicator"><option>VOL</option></select>
+      </div>
+      <div id="kline-chart" role="img" aria-label="KLineChart financial candlestick chart with technical indicators"></div>
+      <p class="status" id="indicator-status" role="status">Loading native KLineChart indicators…</p>
+    </section>
+  </main>
+</body>
+</html>
