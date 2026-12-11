@@ -1,7 +1,7 @@
 // Live data adapter for the user's original TradingView Candlestick example.
 // The copied upstream example remains unmodified in examples/tradingview/candlestick.js.
 // Styling, series choice, and colors are from that supplied example; only
-// its seeded generateCandles() demonstration is replaced with verified market bars.
+// its seeded example data is replaced with verified market bars.
 const chartOptions = {
     layout: {
         textColor: 'black',
