@@ -53,6 +53,13 @@ const server = createServer(async (incoming, outgoing) => {
     const staticFiles: Record<string, { path: string; mime: string }> = {
       "/": { path: "index.html", mime: "text/html; charset=utf-8" },
       "/index.html": { path: "index.html", mime: "text/html; charset=utf-8" },
+      "/market-quotes.html": { path: "market-quotes.html", mime: "text/html; charset=utf-8" },
+      "/world-clocks.html": { path: "world-clocks.html", mime: "text/html; charset=utf-8" },
+      "/currencies.html": { path: "currencies.html", mime: "text/html; charset=utf-8" },
+      "/indicators.html": { path: "indicators.html", mime: "text/html; charset=utf-8" },
+      "/charts.html": { path: "charts.html", mime: "text/html; charset=utf-8" },
+      "/news.html": { path: "news.html", mime: "text/html; charset=utf-8" },
+      "/social.html": { path: "social.html", mime: "text/html; charset=utf-8" },
       "/styles.css": { path: "styles.css", mime: "text/css; charset=utf-8" },
       "/app.js": { path: "app.js", mime: "text/javascript; charset=utf-8" },
       "/chart-examples.js": { path: "chart-examples.js", mime: "text/javascript; charset=utf-8" },
