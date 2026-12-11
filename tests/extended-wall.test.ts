@@ -205,7 +205,7 @@ describe("collectExtendedWall",()=>{
       }),
     ]));
     expect(calls.some((url)=>url.includes("function=TIME_SERIES_DAILY"))).toBe(true);
-    expect(calls.some((url)=>url.startsWith("https://api.mediastack.com/news?"))).toBe(true);
+    expect(calls.some((url)=>url.startsWith("https://api.mediastack.com/v1/news?"))).toBe(true);
   });
 
   it("isolates a provider failure instead of failing the whole wall scope",async()=>{

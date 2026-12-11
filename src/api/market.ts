@@ -4,6 +4,7 @@ import {
   type ProviderRuntimeOptions,
 } from "../config/provider-runtime.js";
 import { ProviderHttpError } from "../providers/http.js";
+import { createMassiveScannerClient } from "../providers/massive-scanner.js";
 
 export type MarketHandler=(request:Request)=>Promise<Response>;
 
@@ -121,6 +122,21 @@ export function createMarketHandler(
   const runtime=createProviderRuntime(env,options);
   const now=options.now??(()=>new Date());
 
+  // Reuse the exact multi-key Massive configuration already used by /api/scan.
+  // Keep the newer intraday Twelve Data feed primary; Massive is an optional
+  // fallback when Twelve Data has no candles or reaches its quota.
+  const massiveKeys=Object.entries(env)
+    .filter(([name,value])=>/^MASSIVE_API_KEY(?:_\d+)?$/.test(name)&&Boolean(value?.trim()))
+    .sort(([a],[b])=>{
+      if(a==="MASSIVE_API_KEY")return -1;
+      if(b==="MASSIVE_API_KEY")return 1;
+      return Number(a.match(/_(\d+)$/)?.[1]??0)-Number(b.match(/_(\d+)$/)?.[1]??0);
+    })
+    .map(([,value])=>value!.trim());
+  const massiveScanner=massiveKeys.length
+    ?createMassiveScannerClient({apiKeys:massiveKeys,fetchImpl:options.fetchImpl,now})
+    :null;
+
   return async(request)=>{
     if(request.method.toUpperCase()!=="GET"){
       return json({error:"method not allowed"},405);
@@ -133,6 +149,7 @@ export function createMarketHandler(
     }
 
     let bars:MarketBar[]=[];
+    let barSource:string|null=null;
     let quote:MarketQuote|null=null;
     const failures:MarketFailure[]=[];
 
@@ -146,6 +163,7 @@ export function createMarketHandler(
             outputsize:100,
           });
           bars=barsFrom(envelope.data);
+          if(bars.length>0)barSource="Twelve Data";
         }catch(error){
           failures.push(failure("Twelve Data","5-minute-bars",error));
         }
@@ -165,14 +183,39 @@ export function createMarketHandler(
 
     await Promise.all(tasks);
 
+    if(bars.length===0 && massiveScanner){
+      try{
+        const envelope=await massiveScanner.getTimeSeries(symbol,{
+          assetType:"stock",
+          interval:"5min",
+          outputsize:100,
+        });
+        bars=barsFrom(envelope.data);
+        if(bars.length===0)throw new Error("Massive returned no usable stock candlesticks");
+        barSource="Massive";
+      }catch(error){
+        failures.push(failure("Massive","5-minute-bars",error));
+      }
+    }
+
     return json({
       generatedAt:now().toISOString(),
       symbol,
       bars,
+      barSource,
       quote,
-      providerStatus:runtime.status.filter((provider)=>
-        provider.id==="twelveData"||provider.id==="finnhub"
-      ),
+      providerStatus:[
+        ...runtime.status.filter((provider)=>
+          provider.id==="twelveData"||provider.id==="finnhub"
+        ),
+        {
+          id:"massive",
+          name:"Massive",
+          configured:Boolean(massiveScanner),
+          missing:massiveScanner?[]:["MASSIVE_API_KEY"],
+          access:"scanner-and-chart-fallback",
+        },
+      ],
       failures,
     });
   };
