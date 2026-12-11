@@ -17,15 +17,14 @@ describe("live provider regression fixes",()=>{
    }
    expect(calls).toBe(1);
  });
- it("uses the Congress.gov required plus-as-space URL sort instead of invalid %2B",async()=>{
+ it("does not request unsupported sort on the Congress.gov bill list",async()=>{
    let urlText="";
    const fetchImpl:FetchLike=async(input)=>{
      urlText=String(input);
      return new Response(JSON.stringify({bills:[{title:"Tax relief for working families",latestAction:{actionDate:"2026-12-10"}}]}),{status:200});
    };
    const result=await collectExtendedWall({CONGRESS_API_KEY:"example"},"macro",{fetchImpl,now});
-   expect(urlText).toContain("sort=updateDate+desc");
-   expect(urlText).not.toContain("sort=updateDate%2Bdesc");
+   expect(new URL(urlText).searchParams.has("sort")).toBe(false);
    expect(result.failures).toEqual([]);
    expect(result.items).toHaveLength(1);
  });
