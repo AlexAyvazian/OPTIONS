@@ -2,13 +2,11 @@ import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { DailyCurrencyWheel, MarketQuoteSlider } from "./market-extensions.js";
 import { FloatingDock } from "../../components/ui/floating-dock.js";
-import SwitchboardCard from "../../components/smoothui/switchboard-card/index.js";
 import { Marquee } from "../../registry/magicui/marquee.js";
-import { AnimatedBeamDemo } from "../../registry/example/animated-beam-demo.js";
 import { ClientTweetCard } from "../../components/smoothui/tweet-card/client.js";
 import {
-  IconHome, IconChartCandle, IconNews, IconWorld,
-  IconChartBar, IconArrowRight, IconClock,
+  IconChartCandle, IconNews, IconWorld,
+  IconChartBar, IconClock,
 } from "@tabler/icons-react";
 
 type WallItem = {
@@ -35,9 +33,12 @@ type WallResult = {
 type SocialEvent = {
   source: string;
   authorHandle: string | null;
+  authorName?: string | null;
   timestamp: string;
   rawText: string;
   url: string | null;
+  topics?: string[];
+  affectedAssets?: string[];
 };
 const apiBase = (document.querySelector<HTMLMetaElement>('meta[name="market-api-base"]')?.content ?? "").replace(/\/$/, "");
 
@@ -101,76 +102,67 @@ function NewsStream() {
   );
 }
 
-function GovernmentAndSocial() {
-  const [macro, setMacro] = useState<WallItem[]>([]);
+function SocialPulse() {
   const [posts, setPosts] = useState<SocialEvent[]>([]);
-  const [message, setMessage] = useState("Checking government and public announcement sources…");
+  const [message, setMessage] = useState("Loading recent public social posts…");
+
   useEffect(() => {
     let active = true;
     const load = async () => {
       try {
-        const [macroData, analyzeResponse] = await Promise.all([
-          loadScope("macro"),
-          fetch(apiBase + "/api/analyze?symbol=SPY&profile=live", { headers: { Accept: "application/json" } })
-            .then((result) => result.ok ? result.json() : { social: { events: [] } }),
-        ]);
+        const response = await fetch(apiBase + "/api/analyze?symbol=SPY&profile=live", {
+          headers: { Accept: "application/json" },
+        });
+        if (!response.ok) throw new Error("Social feed HTTP " + response.status);
+        const report = await response.json();
         if (!active) return;
-        // A market dashboard should not present 2007 acts or unrelated drug recalls as current catalysts.
-        const recentCutoff = Date.now() - 14 * 24 * 60 * 60 * 1000;
-        const marketRelated = /\b(financial|market|trading|investor|investment|securit(?:y|ies)|stock|bank(?:s|ing)?|inflation|monetary|federal reserve|interest rate|tariff|trade|tax(?:es|ation)?|fiscal|budget|energy|oil|natural gas|crypto|digital asset|semiconductor|housing|employment|labor|treasury)\b/i;
-        const official = macroData.items.filter((item) =>
-          item.kind === "government" &&
-          Boolean(item.label) &&
-          marketRelated.test(item.label + " " + (item.detail ?? "")) &&
-          Number.isFinite(Date.parse(item.publishedAt ?? "")) &&
-          Date.parse(item.publishedAt ?? "") >= recentCutoff
+        const events: SocialEvent[] = Array.isArray(report?.social?.events) ? report.social.events : [];
+        const verified = events.filter((post) =>
+          post &&
+          typeof post.rawText === "string" &&
+          post.rawText.trim().length > 0 &&
+          Number.isFinite(Date.parse(post.timestamp)) &&
+          validHttp(post.url)
         );
-        setMacro(official);
-        const rows = Array.isArray(analyzeResponse?.social?.events) ? analyzeResponse.social.events : [];
-        setPosts(rows.filter((row: SocialEvent) => row && typeof row.rawText === "string" && Boolean(row.timestamp)));
-        setMessage(official.length || rows.length
-          ? "Source-linked records only; availability depends on configured feeds."
-          : "No public announcements returned by configured sources.");
+        const unique = new Map<string, SocialEvent>();
+        for (const post of verified) if (post.url) unique.set(post.url, post);
+        const sorted = [...unique.values()].sort((a, b) =>
+          Date.parse(b.timestamp) - Date.parse(a.timestamp)
+        );
+        setPosts(sorted);
+        setMessage(sorted.length
+          ? "Public posts · timestamps and linked originals; market topics are keyword matches, not trading signals."
+          : "No recent, verifiable social posts from the currently available feeds.");
       } catch (error) {
-        if (active) setMessage("Announcements unavailable: " + (error instanceof Error ? error.message : String(error)));
+        if (active) setMessage("Social media unavailable: " +
+          (error instanceof Error ? error.message : String(error)));
       }
     };
     void load();
-    const timer = setInterval(load, 10 * 60_000);
+    const timer = setInterval(load, 2 * 60_000);
     return () => { active = false; clearInterval(timer); };
   }, []);
 
-  const xPost = posts.find((post) => xPostId(post.url));
-  const tweetId = xPost ? xPostId(xPost.url) : null;
   return (
     <>
-      <div className="source-column">
-        <h3>Government and regulatory announcements</h3>
-        {macro.length ? <ul className="source-items">{macro.slice(0, 12).map((item, i) => (
-          <li key={item.source + item.label + i}>
-            {validHttp(item.url)
-              ? <a href={item.url} target="_blank" rel="noopener noreferrer">{item.label}</a>
-              : <span>{item.label}</span>}
-            <small>{item.source} · {asTime(item.publishedAt)}</small>
-          </li>
-        ))}</ul> : <p className="source-message">No recent market-relevant legislative announcements verified.</p>}
-      </div>
-      <div className="source-column">
-        <h3>Public social announcements</h3>
-        {posts.length ? <ul className="source-items">{posts.slice(0, 8).map((post, i) => (
-          <li key={post.url + post.timestamp + String(i)}>
-            {validHttp(post.url)
-              ? <a href={post.url} target="_blank" rel="noopener noreferrer">{post.rawText}</a>
-              : <span>{post.rawText}</span>}
-            <small>{post.source} · {post.authorHandle ? "@" + post.authorHandle + " · " : ""}{asTime(post.timestamp)}</small>
-          </li>
-        ))}</ul> : <p className="source-message">No confirmed public posts available from the current data providers.</p>}
-      </div>
-      <div className="source-column">
-        <h3>X post · original SmoothUI Tweet Card</h3>
-        {tweetId
-          ? <ClientTweetCard id={tweetId} />
-          : <p className="source-message">No verified X post IDs in connected feeds. An X embed is not substituted for a Truth Social post.</p>}
+      <div className="social-post-grid">
+        {posts.slice(0, 10).map((post) => {
+          const id = xPostId(post.url);
+          if (id) return <ClientTweetCard key={post.url} id={id} />;
+          return (
+            <article className="social-post" key={post.url}>
+              <div className="social-post-heading">
+                <strong>{post.authorName || (post.authorHandle ? "@" + post.authorHandle : post.source)}</strong>
+                <small>{post.source} · {asTime(post.timestamp)}</small>
+              </div>
+              <a href={post.url!} target="_blank" rel="noopener noreferrer" className="social-post-text">
+                {post.rawText}
+              </a>
+              {post.topics?.length ? <small className="social-post-topics">Topics: {post.topics.join(" · ")}</small> : null}
+              {post.affectedAssets?.length ? <small className="social-post-topics">Related markets: {post.affectedAssets.join(" · ")}</small> : null}
+            </article>
+          );
+        })}
       </div>
       <p className="source-message" role="status">{message}</p>
     </>
@@ -180,35 +172,22 @@ function GovernmentAndSocial() {
 function NativeDock() {
   const cls = "h-full w-full text-neutral-500 dark:text-neutral-300";
   const entries = [
-    { title: "World watches", href: "#world-watches", icon: <IconClock className={cls} /> },
-    { title: "Market indicators", href: "#market-indicators", icon: <IconChartCandle className={cls} /> },
-    { title: "Market news", href: "#news-stream", icon: <IconNews className={cls} /> },
-    { title: "Announcements", href: "#social-announcements", icon: <IconWorld className={cls} /> },
-    { title: "Source demos", href: "#source-components", icon: <IconChartBar className={cls} /> },
+    { title: "Market quotes", href: "#market-quote-slider", icon: <IconChartBar className={cls} /> },
+    { title: "World clocks", href: "#world-watches", icon: <IconClock className={cls} /> },
+    { title: "Currencies", href: "#daily-currency-wheel", icon: <IconWorld className={cls} /> },
+    { title: "Technical indicators", href: "#market-indicators", icon: <IconChartCandle className={cls} /> },
+    { title: "Price charts", href: "#chart-examples", icon: <IconChartBar className={cls} /> },
+    { title: "News", href: "#news-stream", icon: <IconNews className={cls} /> },
+    { title: "Social media", href: "#social-announcements", icon: <IconWorld className={cls} /> },
   ];
   return <FloatingDock items={entries} />;
-}
-function SelectedAnimations() {
-  return (
-    <>
-      <SwitchboardCard
-        title="TRADERS RECEIPTS"
-        subtitle="Explore the market intelligence wall"
-        href="#market-indicators"
-        showButton
-      />
-      <div className="source-message">Original Magic UI Animated Beam demonstration (not a live data-flow map).</div>
-      <AnimatedBeamDemo />
-    </>
-  );
 }
 const mounts: Array<[string, React.ReactElement]> = [
   ["market-quote-slider", <MarketQuoteSlider />],
   ["daily-currency-wheel", <DailyCurrencyWheel />],
   ["news-headlines", <NewsStream />],
-  ["social-feed", <GovernmentAndSocial />],
+  ["social-feed", <SocialPulse />],
   ["floating-dock", <NativeDock />],
-  ["selected-animations", <SelectedAnimations />],
 ];
 for (const [id, component] of mounts) {
   const element = document.getElementById(id);
