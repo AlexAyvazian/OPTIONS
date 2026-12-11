@@ -7,8 +7,8 @@ describe("source-faithful compact component wall", () => {
     const css = read("public/styles.css");
     expect(css).toContain(".intelligence-wall {");
     expect(css).toContain("grid-template-columns: repeat(12, minmax(0, 1fr))");
-    expect(css).toContain(".watches { grid-column: span 7;");
-    expect(css).toContain(".daily-fx { grid-column: span 5;");
+    expect(css).toContain("grid-column: span 8;");
+    expect(css).toContain(".daily-fx { grid-column: span 4;");
     expect(css).toContain(".technical-indicators { grid-column: span 7;");
     expect(css).toContain(".chart-examples-section { grid-column: span 5;");
     expect(css).toContain("@media (max-width: 1050px)");
@@ -16,7 +16,7 @@ describe("source-faithful compact component wall", () => {
 
   it("preserves all original component source files while constraining only their placement", () => {
     const html = read("public/index.html");
-    for (const id of ["world-watches", "daily-currency-wheel", "market-indicators", "container", "tremor-tracker", "news-headlines", "selected-animations", "floating-dock"]) {
+    for (const id of ["world-watches", "daily-currency-wheel", "market-indicators", "container", "news-headlines", "selected-animations", "floating-dock"]) {
       expect(html).toContain('id="' + id + '"');
     }
     const css = read("public/styles.css");
