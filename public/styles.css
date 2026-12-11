@@ -438,3 +438,34 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
 @media (max-width: 650px) {
   .social-announcements .social-post-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Standalone routes position the original selected component directly, not
+   inside a new visual frame. The same genuine FloatingDock navigates pages. */
+.intelligence-wall.feature-page {
+  min-height: 100vh;
+  align-content: start;
+  padding-bottom: 110px;
+}
+.intelligence-wall.feature-page > section {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+}
+.feature-page .watches { justify-content: center; }
+.feature-page .daily-fx .fx-interaction { align-items: center; }
+.feature-page .fx-rate-label { text-align: center; }
+.feature-page #floating-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 30;
+  width: max-content;
+  max-width: calc(100% - 24px);
+}
+.feature-page .market-quotes { min-height: 180px; }
+.feature-page .chart-examples-section #container { height: min(64vh, 700px); }
+@media (max-width: 650px) {
+  .feature-page .chart-examples-section #container { height: 360px; }
+  .feature-page #floating-dock { bottom: 8px; }
+}

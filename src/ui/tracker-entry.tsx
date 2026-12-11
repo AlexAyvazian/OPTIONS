@@ -7,7 +7,7 @@ import { AnimatedList } from "../../registry/magicui/animated-list.js";
 import { ClientTweetCard } from "../../components/smoothui/tweet-card/client.js";
 import {
   IconChartCandle, IconNews, IconWorld,
-  IconChartBar, IconClock,
+  IconChartBar, IconClock, IconHome,
 } from "@tabler/icons-react";
 
 type WallItem = {
@@ -203,13 +203,14 @@ function SocialPulse() {
 function NativeDock() {
   const cls = "h-full w-full text-neutral-500 dark:text-neutral-300";
   const entries = [
-    { title: "Market quotes", href: "#market-quote-slider", icon: <IconChartBar className={cls} /> },
-    { title: "World clocks", href: "#world-watches", icon: <IconClock className={cls} /> },
-    { title: "Currencies", href: "#daily-currency-wheel", icon: <IconWorld className={cls} /> },
-    { title: "Technical indicators", href: "#market-indicators", icon: <IconChartCandle className={cls} /> },
-    { title: "Price charts", href: "#chart-examples", icon: <IconChartBar className={cls} /> },
-    { title: "News", href: "#news-stream", icon: <IconNews className={cls} /> },
-    { title: "Social media", href: "#social-announcements", icon: <IconWorld className={cls} /> },
+    { title: "Home", href: "/", icon: <IconHome className={cls} /> },
+    { title: "Market quotes", href: "/market-quotes.html", icon: <IconChartBar className={cls} /> },
+    { title: "World clocks", href: "/world-clocks.html", icon: <IconClock className={cls} /> },
+    { title: "Currencies", href: "/currencies.html", icon: <IconWorld className={cls} /> },
+    { title: "Technical indicators", href: "/indicators.html", icon: <IconChartCandle className={cls} /> },
+    { title: "Price charts", href: "/charts.html", icon: <IconChartBar className={cls} /> },
+    { title: "News", href: "/news.html", icon: <IconNews className={cls} /> },
+    { title: "Social media", href: "/social.html", icon: <IconWorld className={cls} /> },
   ];
   return <FloatingDock items={entries} />;
 }
