@@ -1,5 +1,6 @@
 import type { Environment } from "../config/provider-runtime.js";
 import type { Clock, FetchLike } from "./types.js";
+import { createFredClient } from "./fred.js";
 
 export type ExtendedWallScope="fast"|"news"|"macro"|"daily";
 
@@ -353,16 +354,48 @@ const blsCache=new WeakMap<FetchLike,Map<string,BlsCacheState>>();
 
 // BLS publishes monthly, so refreshing its numbers on every page request is
 // unnecessary and can trigger its 429 request-per-second protection.
-async function blsCautious(
+// When the direct BLS API is rate-limited, use FRED's independently hosted
+// copies of BLS series. These are labelled as FRED (not passed off as BLS API).
+async function fredBlsFallback(
   key:string,
   fetchImpl:FetchLike,
   now:Date,
 ):Promise<ExtendedWallItem[]>{
+  const client=createFredClient({apiKey:key,fetchImpl,now:()=>now});
+  const series=[
+    {id:"UNRATE",label:"Unemployment Rate (seasonally adjusted)",unit:"%"},
+    {id:"CPIAUCSL",label:"Consumer Price Index (seasonally adjusted)",unit:"index 1982-84=100"},
+    {id:"PAYEMS",label:"Nonfarm Payroll Employment (seasonally adjusted)",unit:"thousands"},
+  ];
+  const rows=await Promise.all(series.map(async spec=>{
+    const envelope=await client.getObservations(spec.id,{sortOrder:"desc",limit:6});
+    const latest=envelope.data
+      .filter(row=>row.value!=null&&Number.isFinite(Date.parse(row.date)))
+      .sort((a,b)=>Date.parse(b.date)-Date.parse(a.date))[0];
+    if(!latest||latest.value==null)throw new Error("FRED: no usable "+spec.id+" observations");
+    return {
+      source:"FRED (BLS series)",
+      kind:"macro" as const,
+      label:spec.label,
+      symbol:spec.id,
+      value:latest.value,
+      unit:spec.unit,
+      detail:"BLS observation "+latest.date+" · served by FRED after BLS API rate limit",
+      publishedAt:latest.date+"T00:00:00.000Z",
+      metadata:{fallbackFrom:"BLS",seriesId:spec.id},
+    };
+  }));
+  return rows;
+}
+
+async function blsCautious(
+  key:string,
+  fetchImpl:FetchLike,
+  now:Date,
+  env:Environment,
+):Promise<ExtendedWallItem[]>{
   let byKey=blsCache.get(fetchImpl);
-  if(!byKey){
-    byKey=new Map();
-    blsCache.set(fetchImpl,byKey);
-  }
+  if(!byKey){byKey=new Map();blsCache.set(fetchImpl,byKey);}
   let state=byKey.get(key);
   if(!state){
     state={until:0,retryAfter:0,items:[]};
@@ -374,18 +407,27 @@ async function blsCautious(
     throw new Error("BLS HTTP 429; temporarily paused requests after provider rate limit");
   }
   const local=state;
-  const pending=bls(key,fetchImpl,now).then(items=>{
-    if(items.length===0)throw new Error("BLS returned no usable series");
+  const pending=(async()=>{
+    let items:ExtendedWallItem[];
+    try{
+      items=await bls(key,fetchImpl,now);
+    }catch(error){
+      if(!(error instanceof Error)||!(/\\b429\\b/.test(error.message)))throw error;
+      local.retryAfter=now.getTime()+10*60*1000;
+      const fredKey=firstEnv(env,["FRED_API_KEY"]);
+      if(!fredKey)throw error;
+      try{
+        items=await fredBlsFallback(fredKey,fetchImpl,now);
+      }catch{
+        // Do not invent a BLS value or expose any FRED key if both APIs fail.
+        throw error;
+      }
+    }
+    if(items.length===0)throw new Error("BLS/FRED returned no usable series");
     local.items=items;
     local.until=now.getTime()+2*60*60*1000;
-    local.retryAfter=0;
     return items;
-  }).catch(error=>{
-    if(error instanceof Error && /\b429\b/.test(error.message)){
-      local.retryAfter=now.getTime()+10*60*1000;
-    }
-    throw error;
-  }).finally(()=>{local.pending=undefined;});
+  })().finally(()=>{local.pending=undefined;});
   local.pending=pending;
   return pending;
 }
@@ -480,9 +522,8 @@ async function congress(
   url.searchParams.set("format","json");
   url.searchParams.set("limit","30");
   url.searchParams.set("fromDateTime",new Date(cutoff).toISOString().replace(".000Z","Z"));
-  // URLSearchParams encodes an actual space as +; a literal + becomes %2B
-  // and Congress.gov rejects the resulting sort expression.
-  url.searchParams.set("sort","updateDate desc");
+  // /v3/bill is already sorted by latest action and the official OpenAPI
+  // lists no sort query parameter for this endpoint.
   url.searchParams.set("api_key",key);
   const raw=objectValue(await jsonRequest("Congress.gov",fetchImpl,url));
   const rows=Array.isArray(raw?.bills)?raw.bills:[];
@@ -725,7 +766,7 @@ const SOURCES:SourceDefinition[]=[
     id:"bls",name:"BLS",scope:"macro",
     keys:["BLS_API_KEY","BLS_API-KEY"],
     note:"CPI, unemployment and payroll reference series.",
-    run:blsCautious,
+    run:(key,fetchImpl,now,env)=>blsCautious(key,fetchImpl,now,env),
   },
   {
     id:"bea",name:"BEA",scope:"macro",
