@@ -11,7 +11,7 @@ describe("Render static site publish exports", () => {
   it("preserves the built homepage, not an empty placeholder", () => {
     expect(APP_HTML.length).toBeGreaterThan(1000);
     expect(APP_HTML).toContain("<title>Traders Receipts App</title>");
-    expect(APP_HTML).toContain('src="./tracker.js"');
+    expect(APP_HTML).toMatch(/src="\.\/tracker\.js\?v=[^"]+"/);
     expect(APP_HTML).toBe(publicAsset("index.html"));
   });
 
