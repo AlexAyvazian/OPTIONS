@@ -16,7 +16,6 @@
       "vitest/globals",
       "node"
     ],
-    "baseUrl": ".",
     "paths": {
       "@/*": [
         "./*"
