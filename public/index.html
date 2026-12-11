@@ -40,28 +40,52 @@
 
     <section aria-label="World market clocks" class="watches" id="world-watches">
       <figure class="watch-unit">
-        <div class="watch-face" data-watch-zone="America/New_York" role="img" aria-label="United States analog clock"></div>
-        <figcaption>United States</figcaption>
+        <div class="watch-face" data-watch-zone="America/New_York" role="img" aria-label="New York City, United States analog clock"></div>
+        <figcaption><strong class="watch-city">New York City</strong><span class="watch-country">United States</span></figcaption>
       </figure>
       <figure class="watch-unit">
-        <div class="watch-face" data-watch-zone="Europe/London" role="img" aria-label="United Kingdom analog clock"></div>
-        <figcaption>United Kingdom</figcaption>
+        <div class="watch-face" data-watch-zone="Europe/London" role="img" aria-label="London, United Kingdom analog clock"></div>
+        <figcaption><strong class="watch-city">London</strong><span class="watch-country">United Kingdom</span></figcaption>
       </figure>
       <figure class="watch-unit">
-        <div class="watch-face" data-watch-zone="Europe/Berlin" role="img" aria-label="Germany analog clock"></div>
-        <figcaption>Germany</figcaption>
+        <div class="watch-face" data-watch-zone="Europe/Berlin" role="img" aria-label="Berlin, Germany analog clock"></div>
+        <figcaption><strong class="watch-city">Berlin</strong><span class="watch-country">Germany</span></figcaption>
       </figure>
       <figure class="watch-unit">
-        <div class="watch-face" data-watch-zone="Asia/Tokyo" role="img" aria-label="Japan analog clock"></div>
-        <figcaption>Japan</figcaption>
+        <div class="watch-face" data-watch-zone="Asia/Tokyo" role="img" aria-label="Tokyo, Japan analog clock"></div>
+        <figcaption><strong class="watch-city">Tokyo</strong><span class="watch-country">Japan</span></figcaption>
       </figure>
       <figure class="watch-unit">
-        <div class="watch-face" data-watch-zone="Asia/Hong_Kong" role="img" aria-label="Hong Kong analog clock"></div>
-        <figcaption>Hong Kong</figcaption>
+        <div class="watch-face" data-watch-zone="Asia/Hong_Kong" role="img" aria-label="Hong Kong, China analog clock"></div>
+        <figcaption><strong class="watch-city">Hong Kong</strong><span class="watch-country">China</span></figcaption>
       </figure>
       <figure class="watch-unit">
-        <div class="watch-face" data-watch-zone="Australia/Sydney" role="img" aria-label="Australia analog clock"></div>
-        <figcaption>Australia</figcaption>
+        <div class="watch-face" data-watch-zone="Australia/Sydney" role="img" aria-label="Sydney, Australia analog clock"></div>
+        <figcaption><strong class="watch-city">Sydney</strong><span class="watch-country">Australia</span></figcaption>
+      </figure>
+      <figure class="watch-unit">
+        <div class="watch-face" data-watch-zone="Europe/Brussels" role="img" aria-label="Brussels, Belgium analog clock"></div>
+        <figcaption><strong class="watch-city">Brussels</strong><span class="watch-country">Belgium</span></figcaption>
+      </figure>
+      <figure class="watch-unit">
+        <div class="watch-face" data-watch-zone="Asia/Shanghai" role="img" aria-label="Beijing, China analog clock"></div>
+        <figcaption><strong class="watch-city">Beijing</strong><span class="watch-country">China</span></figcaption>
+      </figure>
+      <figure class="watch-unit">
+        <div class="watch-face" data-watch-zone="America/Toronto" role="img" aria-label="Toronto, Canada analog clock"></div>
+        <figcaption><strong class="watch-city">Toronto</strong><span class="watch-country">Canada</span></figcaption>
+      </figure>
+      <figure class="watch-unit">
+        <div class="watch-face" data-watch-zone="Asia/Singapore" role="img" aria-label="Singapore, Singapore analog clock"></div>
+        <figcaption><strong class="watch-city">Singapore</strong><span class="watch-country">Singapore</span></figcaption>
+      </figure>
+      <figure class="watch-unit">
+        <div class="watch-face" data-watch-zone="Asia/Kolkata" role="img" aria-label="Mumbai, India analog clock"></div>
+        <figcaption><strong class="watch-city">Mumbai</strong><span class="watch-country">India</span></figcaption>
+      </figure>
+      <figure class="watch-unit">
+        <div class="watch-face" data-watch-zone="Asia/Dubai" role="img" aria-label="Dubai, United Arab Emirates analog clock"></div>
+        <figcaption><strong class="watch-city">Dubai</strong><span class="watch-country">United Arab Emirates</span></figcaption>
       </figure>
     </section>
     <p class="status" id="watch-status" role="status"></p>
@@ -109,14 +133,6 @@
       <p class="source-message">Chart examples are unmodified demonstrations. The KLineChart section above uses the configured market data feed.</p>
     </section>
 
-    <section class="tracker-section" aria-labelledby="tracker-heading" id="provider-tracker">
-      <header class="section-heading">
-        <p class="overline">DATA HEALTH</p>
-        <h2 id="tracker-heading">Activity tracker</h2>
-      </header>
-      <p class="status">Current provider checks · not historical uptime</p>
-      <div id="tremor-tracker"></div>
-    </section>
 
     <section class="market-news" id="news-stream" aria-label="Original Magic UI Marquee with source-linked market headlines">
       <header class="section-heading">
