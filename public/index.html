@@ -13,6 +13,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/globe.gl@2.45.3/dist/globe.gl.min.js"></script>
   <script type="module" src="./globe-intro.js"></script>
   <script type="module" src="./app.js"></script>
+  <script type="module" src="./chart-examples.js"></script>
   <script type="module" src="./tracker.js"></script>
 </head>
 <body>
@@ -75,6 +76,21 @@
       </div>
       <div id="kline-chart" role="img" aria-label="KLineChart financial candlestick chart with technical indicators"></div>
       <p class="status" id="indicator-status" role="status">Loading native KLineChart indicators…</p>
+    </section>
+
+    <section class="chart-examples-section" id="chart-examples" aria-labelledby="chart-examples-heading">
+      <header class="section-heading">
+        <p class="overline">TRADINGVIEW AND APACHE ECHARTS · ORIGINAL SOURCE EXAMPLES</p>
+        <h2 id="chart-examples-heading">Original chart examples</h2>
+      </header>
+      <label for="chart-example-picker">Choose original example</label>
+      <select id="chart-example-picker" aria-label="Original chart source selection">
+        <option value="tv-candlestick">TradingView · Candlestick</option>
+      </select>
+      <p id="chart-example-status" class="source-message" role="status">Original sample data, not live prices.</p>
+      <div id="container" role="img" aria-label="Original chart example rendered using its source code"></div>
+      <p id="chart-attribution" class="source-message"><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a></p>
+      <p class="source-message">Chart examples are unmodified demonstrations. The KLineChart section above uses the configured market data feed.</p>
     </section>
 
     <section class="tracker-section" aria-labelledby="tracker-heading" id="provider-tracker">
