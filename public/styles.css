@@ -119,3 +119,31 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
 .matrix-canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity .2s; }
 .matrix-transitioning .matrix-canvas { opacity: .92; }
 .matrix-transitioning .earth-globe { opacity: .24; transition: opacity .65s; }
+
+/* Position components directly without additional frames, glass, shadows or cards. */
+.market-news, .social-announcements, .original-motion-demo { margin-top: 44px; }
+#news-headlines { overflow: hidden; }
+.source-headline { display: flex; flex-direction: column; justify-content: center; gap: 5px; min-width: 250px; max-width: 360px; color: inherit; text-decoration: none; line-height: 1.35; padding-inline: 12px; font-size: 13px; }
+.source-headline:hover { text-decoration: underline; }
+.source-headline-name { color: #777; font-size: 10px; }
+.source-message { color: #777; font-size: 12px; line-height: 1.5; margin-block: 10px; }
+.source-column { max-width: 720px; margin-bottom: 24px; }
+.source-column h3 { font-size: 14px; font-weight: 600; margin-block: 16px 10px; }
+.source-items { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.source-items li { display: flex; flex-direction: column; gap: 5px; font-size: 13px; }
+.source-items a { color: #222; text-decoration-color: #ccc; text-underline-offset: 2px; }
+.source-items small { color: #888; font-size: 11px; }
+#selected-animations { display: flex; flex-direction: column; align-items: flex-start; gap: 20px; max-width: 550px; }
+#selected-animations > a { width: 100%; }
+#floating-dock { margin-top: 48px; padding-block: 36px; }
+[class~="gap-(--gap)"] { gap: var(--gap); }
+.animate-marquee { animation: marquee var(--duration, 40s) infinite linear; }
+.animate-marquee-vertical { animation: marquee-vertical var(--duration, 40s) infinite linear; }
+@keyframes marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(calc(-100% - var(--gap))); }
+}
+@keyframes marquee-vertical {
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(-100% - var(--gap))); }
+}
