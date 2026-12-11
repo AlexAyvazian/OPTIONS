@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light" />
+  <meta name="market-api-base" content="https://optionguard-api.optionguard-alex.workers.dev" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./tremor.css" />
+  <title>Technical indicators · Traders Receipts</title>
+  <script defer src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.1/dist/umd/klinecharts.min.js"></script>
+  <script type="module" src="./app.js"></script>
+  <script type="module" src="./tracker.js"></script>
+</head>
+<body>
+  <main class="intelligence-wall feature-page">
+    <header class="wall-heading">
+      <p class="overline">TRADERS RECEIPTS · MARKET TECHNICALS</p>
+      <h1>Technical indicators</h1>
+    </header>
+    <section aria-labelledby="technical-heading" class="technical-indicators" id="market-indicators">
+      <header class="section-heading">
+        <p class="overline">TECHNICAL ANALYSIS</p>
+        <h2 id="technical-heading">Market indicators</h2>
+      </header>
+      <div class="indicator-controls">
+        <form id="symbol-form" class="symbol-form">
+          <label for="symbol-input">Symbol</label>
+          <input id="symbol-input" name="symbol" type="text" value="SPY" maxlength="18" autocomplete="off" spellcheck="false" />
+          <button type="submit">Load</button>
+        </form>
+        <label for="overlay-indicator">Candle overlay</label>
+        <select id="overlay-indicator" aria-label="Candle overlay"><option>MA</option></select>
+        <label for="pane-indicator">Technical indicator</label>
+        <select id="pane-indicator" aria-label="Technical indicator"><option>VOL</option></select>
+      </div>
+      <div id="kline-chart" role="img" aria-label="KLineChart financial candlestick chart with technical indicators"></div>
+      <p class="status" id="indicator-status" role="status">Loading native KLineChart indicators…</p>
+    </section>
+    <nav id="floating-dock" aria-label="Traders Receipts page navigation"></nav>
+  </main>
+</body>
+</html>
