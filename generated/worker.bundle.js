@@ -4635,7 +4635,9 @@ async function jsonRequest(source, fetchImpl, input, init) {
     }
   }
   if (!response.ok) {
-    const detail = typeof body === "string" ? body.slice(0, 180) : response.statusText;
+    const record4 = objectValue(body);
+    const problem = objectValue(record4?.error);
+    const detail = (textValue(problem?.message) ?? textValue(problem?.detail) ?? textValue(record4?.message) ?? textValue(record4?.error) ?? textValue(record4?.detail) ?? (typeof body === "string" ? body.slice(0, 180) : null) ?? response.statusText)?.slice(0, 180);
     throw new Error(source + " HTTP " + response.status + (detail ? ": " + detail : ""));
   }
   return body;
@@ -4894,8 +4896,10 @@ async function blsCautious(key, fetchImpl, now, env) {
       if (!fredKey) throw error;
       try {
         items = await fredBlsFallback(fredKey, fetchImpl, now);
-      } catch {
-        throw error;
+      } catch (fredError) {
+        const status = fredError instanceof ProviderHttpError ? fredError.status : Number(/HTTP\s+(\d+)/.exec(fredError instanceof Error ? fredError.message : "")?.[1] ?? NaN);
+        const code = Number.isFinite(status) ? "FRED HTTP " + status : "FRED unavailable";
+        throw new Error((error instanceof Error ? error.message : "BLS HTTP 429") + "; " + code + " fallback unavailable");
       }
     }
     if (items.length === 0) throw new Error("BLS/FRED returned no usable series");
