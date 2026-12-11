@@ -7,9 +7,11 @@
   <meta name="market-api-base" content="" />
   <title>Traders Receipts App</title>
   <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./tremor.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/echarts@6.0.0/dist/echarts.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.1/dist/umd/klinecharts.min.js"></script>
   <script type="module" src="./app.js"></script>
+  <script type="module" src="./tracker.js"></script>
 </head>
 <body>
   <main class="intelligence-wall">
@@ -64,6 +66,15 @@
       </div>
       <div id="kline-chart" role="img" aria-label="KLineChart financial candlestick chart with technical indicators"></div>
       <p class="status" id="indicator-status" role="status">Loading native KLineChart indicators…</p>
+    </section>
+
+    <section class="tracker-section" aria-labelledby="tracker-heading">
+      <header class="section-heading">
+        <p class="overline">TREMOR · TRACKER</p>
+        <h2 id="tracker-heading">Activity tracker</h2>
+      </header>
+      <p class="status">Sample data · not a live activity history</p>
+      <div id="tremor-tracker"></div>
     </section>
   </main>
 </body>
