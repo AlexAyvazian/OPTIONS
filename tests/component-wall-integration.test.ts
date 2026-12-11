@@ -20,7 +20,7 @@ describe("only user-selected components are actually mounted", () => {
   it("mounts the exact original selected components without a new decorative card wrapper", () => {
     const entry = read("src/ui/tracker-entry.tsx");
     expect(entry).toContain('from "../../components/ui/floating-dock.js"');
-    expect(entry).toContain('from "../../components/smoothui/switchboard-card.js"');
+    expect(entry).toContain('from "../../components/smoothui/switchboard-card/index.js"');
     expect(entry).toContain('from "../../registry/magicui/marquee.js"');
     expect(entry).toContain('from "../../registry/example/animated-beam-demo.js"');
     expect(entry).toContain("ClientTweetCard");
