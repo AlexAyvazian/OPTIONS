@@ -169,3 +169,113 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
 .fx-rate-label span { font-size: 19px; font-variant-numeric: tabular-nums; }
 .fx-rate-label small { font-size: 11px; color: #747474; }
 @media (max-width: 430px) { .daily-fx { overflow-x: auto; } }
+
+/*
+ * The wall arranges the copied, source-authentic components directly.
+ * No frame, card, glass treatment, style override, or component rewrite.
+ * Folded sections contain upstream demos and optional unpopulated feeds.
+ */
+.intelligence-wall {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  align-items: start;
+  column-gap: 24px;
+  row-gap: 28px;
+  padding-block: 26px 64px;
+}
+.intelligence-wall > * { min-width: 0; margin: 0; }
+.wall-heading { grid-column: 1 / -1; }
+.wall-heading h1 { font-size: clamp(28px, 2.6vw, 38px); }
+.intelligence-wall > section > .section-heading { margin-bottom: 14px; }
+.intelligence-wall h2 { font-size: clamp(19px, 1.7vw, 24px); letter-spacing: -.025em; }
+.market-quotes { grid-column: 1 / -1; overflow: hidden; }
+.market-quotes .source-message { margin-bottom: 0; }
+.watches { grid-column: span 7; display: grid; grid-template-columns: repeat(3, 220px); justify-content: center; column-gap: 14px; row-gap: 8px; }
+.daily-fx { grid-column: span 5; }
+.technical-indicators { grid-column: span 7; }
+.chart-examples-section { grid-column: span 5; }
+.tracker-section { grid-column: span 5; }
+.market-news { grid-column: span 7; }
+.social-announcements { grid-column: span 7; }
+.original-motion-demo { grid-column: span 5; }
+#floating-dock { grid-column: 1 / -1; justify-self: center; position: sticky; bottom: 8px; z-index: 20; padding: 8px 0; margin: 0; }
+
+/* Render each source ECharts clock at its intended dial dimensions.
+   Position the complete chart at its compact wall footprint; never
+   compress the SVG's labels independently or change its source geometry. */
+.watch-unit { position: relative; flex: none; width: 220px; max-width: 220px; height: 256px; }
+.watch-face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 340px;
+  height: 340px;
+  max-width: none;
+  aspect-ratio: auto;
+  transform: scale(0.6470588235);
+  transform-origin: top left;
+}
+.watch-unit figcaption { position: absolute; top: 220px; left: 0; width: 220px; margin: 0; padding: 4px 0; font-size: 12px; }
+#watch-status:empty { display: none; }
+#watch-status:not(:empty) { grid-column: 1 / -1; }
+.daily-fx .fx-interaction { align-items: center; justify-content: flex-start; }
+.daily-fx .fx-rate-label { max-width: 100%; }
+#kline-chart { height: 480px; max-width: none; }
+#container { height: 480px; min-height: 340px; }
+.indicator-controls { gap: 8px 10px; }
+#news-headlines .source-headline { min-width: 230px; max-width: 315px; }
+
+/* Collapsible source examples are still accessible, but never forced
+   into the live market wall as meaningless oversized mock content. */
+.intelligence-wall details { min-width: 0; }
+.intelligence-wall details > summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font-size: 13px;
+  font-weight: 550;
+  color: #555;
+}
+.intelligence-wall details[open] > summary { margin-bottom: 16px; }
+.intelligence-wall details > summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+#selected-animations { max-width: 100%; }
+#selected-animations > * { max-width: 100%; }
+
+@media (max-width: 1050px) {
+  .intelligence-wall { grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: 14px; row-gap: 26px; }
+  .watches { grid-column: 1 / -1; }
+  .daily-fx { grid-column: 1 / -1; }
+  .technical-indicators, .chart-examples-section, .tracker-section, .market-news, .social-announcements, .original-motion-demo { grid-column: 1 / -1; }
+  .daily-fx .fx-interaction { align-items: flex-start; }
+  #kline-chart { height: 460px; }
+  #container { height: 460px; }
+}
+@media (max-width: 720px) {
+  .intelligence-wall { width: calc(100% - 28px); padding-top: 20px; row-gap: 22px; }
+  .watches { grid-template-columns: repeat(2, 200px); gap: 0 6px; }
+  .watch-unit { width: 200px; max-width: 200px; height: 226px; }
+  .watch-face { transform: scale(0.5882352941); }
+  .watch-unit figcaption { top: 200px; width: 200px; }
+  #kline-chart { height: 380px; }
+  #container { height: 340px; }
+  .daily-fx .fx-interaction { align-items: center; }
+}
+@media (max-width: 445px) {
+  .watches { grid-template-columns: repeat(2, 170px); gap: 0 4px; }
+  .watch-unit { width: 170px; max-width: 170px; height: 192px; }
+  .watch-face { transform: scale(0.5); }
+  .watch-unit figcaption { top: 170px; width: 170px; font-size: 11px; }
+  .daily-fx { overflow-x: auto; }
+  #floating-dock { width: 100%; overflow: visible; }
+}
+
+/* Market ticker is a continuously scrolling original Infinite Slider.
+   Constrain only the text in its source-linked items to prevent ISO timestamps
+   from becoming excessively wide and overlapping adjacent quote tiles. */
+#market-quote-slider .quote-strip-item { width: 204px; min-width: 204px; max-width: 204px; }
+#market-quote-slider .quote-strip-item small {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

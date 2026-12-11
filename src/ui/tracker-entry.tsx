@@ -223,7 +223,7 @@ function NativeDock() {
     { title: "Market news", href: "#news-stream", icon: <IconNews className={cls} /> },
     { title: "Announcements", href: "#social-announcements", icon: <IconWorld className={cls} /> },
     { title: "Provider tracker", href: "#provider-tracker", icon: <IconActivity className={cls} /> },
-    { title: "Source demos", href: "#selected-animations", icon: <IconChartBar className={cls} /> },
+    { title: "Source demos", href: "#source-components", icon: <IconChartBar className={cls} /> },
   ];
   return <FloatingDock items={entries} />;
 }
