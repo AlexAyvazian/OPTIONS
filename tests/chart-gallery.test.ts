@@ -2,12 +2,16 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 const read = (name: string) => readFileSync(new URL("../" + name, import.meta.url), "utf8");
 describe("original chart examples (not arbitrary repurposed widgets)", () => {
-  it("mounts the user's copied TradingView and Apache ECharts examples directly", () => {
+  it("archives original chart sources while mounting the live market chart", () => {
     const html = read("public/index.html");
     const examples = read("public/chart-examples.js");
     expect(html).toContain('id="chart-examples"');
     expect(html).toContain('id="container"');
-    expect(html).toContain('id="chart-example-picker"');
+    expect(html).not.toContain('id="chart-example-picker"');
+    expect(html).toContain('id="chart-symbols"');
+    expect(html).toContain('src="./live-chart.js"');
+    expect(html).not.toContain('src="./chart-examples.js"');
+    expect(read("public/live-chart.js")).toContain("/api/market?symbol=");
     expect(examples).toContain('"/examples/tradingview/"');
     expect(examples).toContain('"/charts/echarts/"');
     expect(examples).toContain('import("/tradingview-engine.js")');

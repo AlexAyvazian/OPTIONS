@@ -16,7 +16,7 @@ describe("source-faithful compact component wall", () => {
 
   it("preserves all original component source files while constraining only their placement", () => {
     const html = read("public/index.html");
-    for (const id of ["world-watches", "daily-currency-wheel", "market-indicators", "container", "news-headlines", "selected-animations", "floating-dock"]) {
+    for (const id of ["world-watches", "daily-currency-wheel", "market-indicators", "container", "news-headlines", "social-feed", "floating-dock"]) {
       expect(html).toContain('id="' + id + '"');
     }
     const css = read("public/styles.css");
@@ -31,12 +31,12 @@ describe("source-faithful compact component wall", () => {
     expect(css).toContain(".watch-unit figcaption");
   });
 
-  it("keeps non-market source demos accessible without consuming the live wall", () => {
+  it("removes unwanted source demos and exposes social media on the wall", () => {
     const html = read("public/index.html");
-    expect(html).toContain('id="source-components"');
-    expect(html).toContain("<summary>Original source demos");
-    expect(html).toContain('id="selected-animations"');
-    expect(html).toContain("Social and regulatory sources");
+    expect(html).not.toContain('id="source-components"');
+    expect(html).not.toContain("<summary>Original source demos");
+    expect(html).not.toContain('id="selected-animations"');
+    expect(html).toContain("Social media");
     expect(html).toContain('id="social-feed"');
   });
 });

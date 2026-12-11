@@ -20,9 +20,9 @@ describe("only user-selected components are actually mounted", () => {
   it("mounts the exact original selected components without a new decorative card wrapper", () => {
     const entry = read("src/ui/tracker-entry.tsx");
     expect(entry).toContain('from "../../components/ui/floating-dock.js"');
-    expect(entry).toContain('from "../../components/smoothui/switchboard-card/index.js"');
+    expect(entry).not.toContain('from "../../components/smoothui/switchboard-card/index.js"');
     expect(entry).toContain('from "../../registry/magicui/marquee.js"');
-    expect(entry).toContain('from "../../registry/example/animated-beam-demo.js"');
+    expect(entry).not.toContain('from "../../registry/example/animated-beam-demo.js"');
     expect(entry).toContain("ClientTweetCard");
     expect(entry).not.toContain("<Card");
     expect(entry).not.toContain("glass-panel");
@@ -32,11 +32,11 @@ describe("only user-selected components are actually mounted", () => {
     const entry = read("src/ui/tracker-entry.tsx");
     expect(entry).toContain('loadScope("news")');
     expect(entry).toContain("/api/wall?scope=");
-    expect(entry).toContain('loadScope("macro")');
+    expect(entry).toContain('/api/analyze?symbol=SPY&profile=live');
     expect(entry).toContain("item.url");
     expect(entry).toContain("item.publishedAt");
-    expect(entry).toContain("Provider");
-    expect(entry).toContain("No verified X post");
+    expect(entry).not.toContain("Source demos");
+    expect(entry).not.toContain("No verified X post");
   });
 
   it("supports all listed native KLineChart indicators and guards unavailable turnover data", () => {
@@ -50,7 +50,7 @@ describe("only user-selected components are actually mounted", () => {
 
   it("registers original frontend assets with existing Node HTTP server", () => {
     const server = read("src/server/node.ts");
-    for (const path of ["/globe-intro.js", "/tracker.js", "/tremor.css"]) {
+    for (const path of ["/globe-intro.js", "/tracker.js", "/tremor.css", "/live-chart.js", "/tradingview-engine.js"]) {
       expect(server).toContain(path);
     }
   });

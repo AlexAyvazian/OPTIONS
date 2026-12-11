@@ -17,6 +17,6 @@ describe("browser screenshot visual overlap regressions",()=>{
   expect(page).not.toContain("SMOOTHUI · ORBITAL IMAGE WHEEL");
   expect(page).toContain("MARKET SNAPSHOT");
   expect(page).toContain("DAILY FX");
-  expect(page).toContain("CHART LAB");
+  expect(page).toContain("LIVE MARKET DATA");
  });
 });

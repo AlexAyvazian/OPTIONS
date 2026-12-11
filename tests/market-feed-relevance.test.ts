@@ -28,10 +28,10 @@ describe("market intelligence wall source relevance", () => {
     expect(new URL(called).searchParams.get("fromDateTime")).toContain("2026-11-");
   });
 
-  it("keeps source-specific FDA recalls from being displayed as generic market legislation", () => {
+  it("does not expose old regulatory lists in the social media interface", () => {
     const ui = read("src/ui/tracker-entry.tsx");
-    expect(ui).toContain('item.kind === "government" &&');
-    expect(ui).not.toContain('item.kind === "government" || item.kind === "regulatory"');
+    expect(ui).not.toContain("Government and regulatory announcements");
+    expect(ui).toContain("social-post-grid");
   });
 
   it("fades the edges of the original scrolling components and formats compact quote observation timestamps", () => {
