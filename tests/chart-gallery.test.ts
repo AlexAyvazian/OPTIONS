@@ -22,8 +22,8 @@ describe("original chart examples (not arbitrary repurposed widgets)", () => {
   });
   it("serves original JavaScript examples and compiled TypeScript examples from known paths", () => {
     const server = read("src/server/node.ts");
-    expect(server).toContain("/examples/tradingview/");
-    expect(server).toContain("/charts/echarts/");
+    expect(server).toContain("examples/tradingview|charts/echarts");
+    expect(server).toContain("chartAsset[2]");
     const pkg = read("package.json");
     expect(pkg).toContain("examples/echarts/*.ts");
   });
