@@ -77,7 +77,12 @@ const server = createServer(async (incoming, outgoing) => {
       const bytes = await readFile(new URL("../../public/" + staticFile.path, import.meta.url));
       outgoing.statusCode = 200;
       outgoing.setHeader("content-type", staticFile.mime);
-      outgoing.setHeader("cache-control", "public, max-age=300");
+      const shouldBypassCache =
+        staticFile.path.endsWith(".html") || staticFile.path === "tracker.js";
+      outgoing.setHeader(
+        "cache-control",
+        shouldBypassCache ? "no-store" : "public, max-age=300",
+      );
       outgoing.end(bytes);
       return;
     }
