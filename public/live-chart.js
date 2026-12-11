@@ -90,7 +90,7 @@ if (host && status && symbols) {
             const quoted = result.quote && Number.isFinite(result.quote.price)
                 ? " · Finnhub quote $" + result.quote.price.toFixed(2)
                 : "";
-            status.textContent = symbol + " · " + candles.length + " sourced 5-minute OHLC bars · Twelve Data · Last bar " + stamp + quoted;
+            status.textContent = symbol + " · " + candles.length + " sourced 5-minute OHLC bars · " + (result.barSource || "Source unavailable") + " · Last bar " + stamp + quoted;
         } catch (error) {
             if (version !== requestVersion) return;
             if (!incremental) series.setData([]);
