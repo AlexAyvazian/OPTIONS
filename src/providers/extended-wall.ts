@@ -412,7 +412,7 @@ async function blsCautious(
     try{
       items=await bls(key,fetchImpl,now);
     }catch(error){
-      if(!(error instanceof Error)||!(/\\b429\\b/.test(error.message)))throw error;
+      if(!(error instanceof Error)||!(/\b429\b/.test(error.message)))throw error;
       local.retryAfter=now.getTime()+10*60*1000;
       const fredKey=firstEnv(env,["FRED_API_KEY"]);
       if(!fredKey)throw error;
