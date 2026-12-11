@@ -1,6 +1,6 @@
 const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif';
 const AVAILABLE_OVERLAYS = ["MA", "EMA", "SMA", "BOLL", "BBI", "SAR", "CUSTOM_MID"];
-const AVAILABLE_PANES = ["VOL", "MACD", "RSI", "KDJ", "CCI", "DMI", "OBV", "BIAS", "WR", "ROC"];
+const AVAILABLE_PANES = ["VOL", "MACD", "KDJ", "RSI", "BIAS", "BRAR", "CCI", "DMI", "CR", "PSY", "DMA", "TRIX", "OBV", "VR", "WR", "MTM", "EMV", "AO", "ROC", "PVT", "AVP"];
 
 function normalizeBars(rows) {
   if (!Array.isArray(rows)) return [];
@@ -10,6 +10,7 @@ function normalizeBars(rows) {
     if (!Number.isFinite(timestamp) ||
         ![open, high, low, close].every((value) => Number.isFinite(value))) return [];
     const candle = { timestamp, open, high, low, close };
+    if (Number.isFinite(row.turnover)) candle.turnover = row.turnover;
     if (Number.isFinite(volume)) candle.volume = volume;
     return [candle];
   }).sort((a, b) => a.timestamp - b.timestamp);
@@ -72,7 +73,18 @@ export function mountTechnicalIndicators() {
   const overlayOptions = [...AVAILABLE_OVERLAYS].filter((name) => name === "CUSTOM_MID" || supported.has(name));
   const paneOptions = AVAILABLE_PANES.filter((name) => supported.has(name));
   overlaySelect.replaceChildren(...overlayOptions.map((name) => new Option(name === "CUSTOM_MID" ? "MID (custom)" : name, name)));
-  paneSelect.replaceChildren(...paneOptions.map((name) => new Option(name, name)));
+  paneSelect.replaceChildren(...paneOptions.map((name) => {
+    const needsTurnover = name === "EMV" || name === "AVP";
+    const option = new Option(
+      needsTurnover ? name + " (turnover required)" : name,
+      name
+    );
+    // The currently configured 5-minute source provides OHLCV, not turnover.
+    // Never display an indicator calculated from data that is unavailable.
+    option.disabled = needsTurnover;
+    if (needsTurnover) option.title = "Source lacks turnover; calculation unavailable";
+    return option;
+  }));
   overlaySelect.value = "MA";
   paneSelect.value = "VOL";
 

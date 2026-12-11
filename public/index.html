@@ -10,17 +10,26 @@
   <link rel="stylesheet" href="./tremor.css" />
   <script defer src="https://cdn.jsdelivr.net/npm/echarts@6.0.0/dist/echarts.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/klinecharts@10.1.1/dist/umd/klinecharts.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/globe.gl@2.45.3/dist/globe.gl.min.js"></script>
+  <script type="module" src="./globe-intro.js"></script>
   <script type="module" src="./app.js"></script>
   <script type="module" src="./tracker.js"></script>
 </head>
 <body>
-  <main class="intelligence-wall">
+  <div id="globe-intro" class="globe-intro" hidden>
+    <div id="earth-globe" class="earth-globe" role="img" aria-label="Photoreal blue Earth globe with illustrative global market connections"></div>
+    <canvas id="matrix-canvas" class="matrix-canvas" aria-hidden="true"></canvas>
+    <p class="globe-caption">Global markets · illustrative connections, not trade flows</p>
+    <p data-globe-status class="globe-status" role="status"></p>
+    <button id="skip-intro" type="button">Skip intro</button>
+  </div>
+  <main class="intelligence-wall" id="top">
     <header class="wall-heading">
       <p class="overline">TRADERS RECEIPTS</p>
       <h1>World watches</h1>
     </header>
 
-    <section aria-label="World market clocks" class="watches">
+    <section aria-label="World market clocks" class="watches" id="world-watches">
       <figure class="watch-unit">
         <div class="watch-face" data-watch-zone="America/New_York" role="img" aria-label="United States analog clock"></div>
         <figcaption>United States</figcaption>
@@ -48,7 +57,7 @@
     </section>
     <p class="status" id="watch-status" role="status"></p>
 
-    <section aria-labelledby="technical-heading" class="technical-indicators">
+    <section aria-labelledby="technical-heading" class="technical-indicators" id="market-indicators">
       <header class="section-heading">
         <p class="overline">KLINECHART · TECHNICAL INDICATORS</p>
         <h2 id="technical-heading">Market indicators</h2>
@@ -68,14 +77,39 @@
       <p class="status" id="indicator-status" role="status">Loading native KLineChart indicators…</p>
     </section>
 
-    <section class="tracker-section" aria-labelledby="tracker-heading">
+    <section class="tracker-section" aria-labelledby="tracker-heading" id="provider-tracker">
       <header class="section-heading">
         <p class="overline">TREMOR · TRACKER</p>
         <h2 id="tracker-heading">Activity tracker</h2>
       </header>
-      <p class="status">Sample data · not a live activity history</p>
+      <p class="status">Current provider checks · not historical uptime</p>
       <div id="tremor-tracker"></div>
     </section>
+
+    <section class="market-news" id="news-stream" aria-label="Original Magic UI Marquee with source-linked market headlines">
+      <header class="section-heading">
+        <p class="overline">MARKET NEWS · MAGIC UI MARQUEE</p>
+        <h2>Market headlines</h2>
+      </header>
+      <div id="news-headlines"></div>
+    </section>
+
+    <section class="social-announcements" id="social-announcements" aria-label="Government and social announcements">
+      <header class="section-heading">
+        <p class="overline">SOURCE-LINKED ANNOUNCEMENTS</p>
+        <h2>News and social intelligence</h2>
+      </header>
+      <div id="social-feed"></div>
+    </section>
+
+    <section class="original-motion-demo" aria-labelledby="motion-heading">
+      <header class="section-heading">
+        <p class="overline">ORIGINAL COMPONENTS</p>
+        <h2 id="motion-heading">Animated Beam and Switchboard</h2>
+      </header>
+      <div id="selected-animations"></div>
+    </section>
+    <nav id="floating-dock" aria-label="Aceternity Floating Dock navigation"></nav>
   </main>
 </body>
 </html>

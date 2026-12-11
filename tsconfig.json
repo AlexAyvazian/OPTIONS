@@ -7,15 +7,29 @@
     "noEmit": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "types": [
       "vitest/globals",
       "node"
-    ]
+    ],
+    "paths": {
+      "@/*": [
+        "./*"
+      ]
+    }
   },
   "include": [
     "src/**/*.ts",
     "src/**/*.tsx",
     "tests/**/*.ts"
+  ],
+  "exclude": [
+    "src/ui/**/*.tsx",
+    "components/**/*.tsx",
+    "registry/**/*.tsx"
   ]
 }
