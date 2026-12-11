@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { DailyCurrencyWheel, MarketQuoteSlider } from "./market-extensions.js";
 import { Tracker, type Color } from "@tremor/react";
 import { FloatingDock } from "../../components/ui/floating-dock.js";
 import SwitchboardCard from "../../components/smoothui/switchboard-card/index.js";
@@ -241,6 +242,8 @@ function SelectedAnimations() {
   );
 }
 const mounts: Array<[string, React.ReactElement]> = [
+  ["market-quote-slider", <MarketQuoteSlider />],
+  ["daily-currency-wheel", <DailyCurrencyWheel />],
   ["news-headlines", <NewsStream />],
   ["social-feed", <GovernmentAndSocial />],
   ["tremor-tracker", <ProviderTracker />],
