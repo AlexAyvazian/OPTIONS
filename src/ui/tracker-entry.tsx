@@ -136,11 +136,14 @@ function SocialPulse() {
               affectedAssets: event?.affectedAssets ?? [],
             }];
           }));
+        // Only present public posts with a plausible market catalyst as market intelligence.
+        const marketRelated = /\b(stock|market|dow|nasdaq|tariff|trade|fed(?:eral reserve)?|interest|rates?|inflation|bank|oil|energy|china|war|iran|military|crypto|bitcoin|jobs|employment|unemployment|treasury|dollar|economy|economic|manufactur\w*|export|sanction|tax|budget|semiconductor|chip|housing)\b/i;
         const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
         const verified = [...rawPosts, ...events].filter((post) =>
           post &&
           typeof post.rawText === "string" &&
           post.rawText.trim().length >= 28 &&
+          marketRelated.test(post.rawText) &&
           !/^(View (video|image)|RT:\s*https?:\/\/)/i.test(post.rawText.trim()) &&
           Number.isFinite(Date.parse(post.timestamp)) &&
           Date.parse(post.timestamp) >= cutoff &&
@@ -173,8 +176,8 @@ function SocialPulse() {
 
   return (
     <>
-      <AnimatedList className="social-post-grid" delay={450}>
-        {posts.slice(0, 10).map((post) => {
+      <AnimatedList className="social-post-grid" delay={280}>
+        {posts.slice(0, 8).reverse().map((post) => {
           const id = xPostId(post.url);
           if (id) return <ClientTweetCard key={post.url} id={id} />;
           return (
