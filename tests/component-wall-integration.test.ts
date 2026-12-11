@@ -9,6 +9,7 @@ describe("only user-selected components are actually mounted", () => {
     const globe = read("public/globe-intro.js");
     expect(html).toContain('id="globe-intro"');
     expect(html).toContain('src="./globe-intro.js"');
+    expect(html).toContain("globe.gl@2.45.3");
     expect(globe).toContain("earth-blue-marble.jpg");
     expect(globe).toContain(".globeImageUrl(");
     expect(globe).toContain(".arcsData(");
@@ -48,7 +49,7 @@ describe("only user-selected components are actually mounted", () => {
 
   it("registers original frontend assets with existing Node HTTP server", () => {
     const server = read("src/server/node.ts");
-    for (const path of ["/globe-intro.js", "/globe.gl", "/tracker.js", "/tremor.css"]) {
+    for (const path of ["/globe-intro.js", "/tracker.js", "/tremor.css"]) {
       expect(server).toContain(path);
     }
   });
