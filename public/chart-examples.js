@@ -44,6 +44,8 @@ if (select && host && message && section) {
   const chosen = all.find((item) => item.key === requested) || all[0];
   select.replaceChildren(...all.map((item) => new Option(item.label, item.key)));
   select.value = chosen.key;
+  const attribution = document.getElementById("chart-attribution");
+  if (attribution) attribution.hidden = chosen.library !== "tv";
   select.addEventListener("change", () => {
     const next = new URL(window.location.href);
     next.searchParams.set("chart", select.value);
