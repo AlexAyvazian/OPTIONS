@@ -13,7 +13,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/globe.gl@2.45.3/dist/globe.gl.min.js"></script>
   <script type="module" src="./globe-intro.js"></script>
   <script type="module" src="./app.js"></script>
-  <script type="module" src="./chart-examples.js"></script>
+  <script type="module" src="./live-chart.js"></script>
   <script type="module" src="./tracker.js"></script>
 </head>
 <body>
@@ -120,17 +120,22 @@
 
     <section class="chart-examples-section" id="chart-examples" aria-labelledby="chart-examples-heading">
       <header class="section-heading">
-        <p class="overline">CHART LAB · ORIGINAL EXAMPLES</p>
-        <h2 id="chart-examples-heading">Original chart examples</h2>
+        <p class="overline">LIVE MARKET DATA</p>
+        <h2 id="chart-examples-heading">Price charts</h2>
       </header>
-      <label for="chart-example-picker">Choose original example</label>
-      <select id="chart-example-picker" aria-label="Original chart source selection">
-        <option value="tv-candlestick">TradingView · Candlestick</option>
-      </select>
-      <p id="chart-example-status" class="source-message" role="status">Original sample data, not live prices.</p>
-      <div id="container" role="img" aria-label="Original chart example rendered using its source code"></div>
+      <nav id="chart-symbols" class="chart-symbols" aria-label="Select market instrument">
+        <button type="button" data-market-symbol="SPY" aria-pressed="true">S&amp;P 500 · SPY</button>
+        <button type="button" data-market-symbol="QQQ" aria-pressed="false">Nasdaq 100 · QQQ</button>
+        <button type="button" data-market-symbol="DIA" aria-pressed="false">Dow · DIA</button>
+        <button type="button" data-market-symbol="IWM" aria-pressed="false">Russell 2000 · IWM</button>
+        <button type="button" data-market-symbol="AAPL" aria-pressed="false">AAPL</button>
+        <button type="button" data-market-symbol="MSFT" aria-pressed="false">MSFT</button>
+        <button type="button" data-market-symbol="NVDA" aria-pressed="false">NVDA</button>
+        <button type="button" data-market-symbol="TSLA" aria-pressed="false">TSLA</button>
+      </nav>
+      <p id="live-chart-status" class="source-message" role="status">Retrieving verified market candles…</p>
+      <div id="container" role="img" aria-label="TradingView candlestick chart using sourced market OHLC data"></div>
       <p id="chart-attribution" class="source-message"><a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts™</a></p>
-      <p class="source-message">Chart examples are unmodified demonstrations. The KLineChart section above uses the configured market data feed.</p>
     </section>
 
 
@@ -142,15 +147,15 @@
       <div id="news-headlines"></div>
     </section>
 
-    <details class="social-announcements" id="social-announcements" aria-label="Government and social announcements">
-      <summary>Social and regulatory sources</summary>
+    <section class="social-announcements" id="social-announcements" aria-label="Social media market updates">
+      <header class="section-heading">
+        <p class="overline">PUBLIC POSTS &amp; MARKET IMPACT</p>
+        <h2>Social media</h2>
+      </header>
       <div id="social-feed"></div>
-    </details>
+    </section>
 
-    <details class="original-motion-demo" id="source-components" aria-label="Original source component demonstrations">
-      <summary>Original source demos — Animated Beam and Switchboard</summary>
-      <div id="selected-animations"></div>
-    </details>
+
     <nav id="floating-dock" aria-label="Aceternity Floating Dock navigation"></nav>
   </main>
 </body>
