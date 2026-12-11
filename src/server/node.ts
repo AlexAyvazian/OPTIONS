@@ -1,4 +1,5 @@
 import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
 import process from "node:process";
 import { createAppRequestHandler } from "./app.js";
 
@@ -47,6 +48,28 @@ const server = createServer(async (incoming, outgoing) => {
       incoming.url || "/",
       requestOrigin(incoming.headers),
     );
+
+    // The Worker remains API-only; Render/Node serves the original browser components.
+    const staticFiles: Record<string, { path: string; mime: string }> = {
+      "/": { path: "index.html", mime: "text/html; charset=utf-8" },
+      "/index.html": { path: "index.html", mime: "text/html; charset=utf-8" },
+      "/styles.css": { path: "styles.css", mime: "text/css; charset=utf-8" },
+      "/app.js": { path: "app.js", mime: "text/javascript; charset=utf-8" },
+      "/clock-option.js": { path: "clock-option.js", mime: "text/javascript; charset=utf-8" },
+      "/world-watches.js": { path: "world-watches.js", mime: "text/javascript; charset=utf-8" },
+      "/kline-indicators.js": { path: "kline-indicators.js", mime: "text/javascript; charset=utf-8" },
+      "/tracker.js": { path: "tracker.js", mime: "text/javascript; charset=utf-8" },
+      "/tremor.css": { path: "tremor.css", mime: "text/css; charset=utf-8" },
+    };
+    const staticFile = method === "GET" ? staticFiles[url.pathname] : undefined;
+    if (staticFile) {
+      const bytes = await readFile(new URL("../../public/" + staticFile.path, import.meta.url));
+      outgoing.statusCode = 200;
+      outgoing.setHeader("content-type", staticFile.mime);
+      outgoing.setHeader("cache-control", "public, max-age=300");
+      outgoing.end(bytes);
+      return;
+    }
 
     const response = await app(
       new Request(url, {
