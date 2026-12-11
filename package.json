@@ -8,12 +8,17 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run build:ui && tsc -p tsconfig.build.json",
     "start": "node dist/server/node.js",
-    "build:ui": "esbuild src/ui/tracker-entry.tsx --bundle --format=esm --platform=browser --target=es2022 --jsx=automatic --minify --outfile=public/tracker.js && tailwindcss -c tailwind.config.cjs -i src/ui/tailwind.css -o public/tremor.css --minify"
+    "build:ui": "esbuild src/ui/tracker-entry.tsx --bundle --format=esm --platform=browser --target=es2022 --alias:@=. --jsx=automatic --minify --outfile=public/tracker.js && tailwindcss -c tailwind.config.cjs -i src/ui/tailwind.css -o public/tremor.css --minify"
   },
   "dependencies": {
     "@tremor/react": "3.18.7",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "@tabler/icons-react": "^3.36.1",
+    "motion": "^12.23.26",
+    "clsx": "^2.1.1",
+    "tailwind-merge": "^3.4.0",
+    "react-tweet": "^3.3.1"
   },
   "devDependencies": {
     "@types/react": "^18.3.9",
