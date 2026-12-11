@@ -32,15 +32,16 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: center;
-  gap: 0 26px;
+  gap: 8px 16px;
   margin: 0;
 }
 .watch-unit {
-  width: min(100%, 395px);
+  width: 220px;
+  max-width: 220px;
   margin: 0;
   padding: 0;
   text-align: center;
-  flex: 0 1 395px;
+  flex: 0 0 220px;
 }
 .watch-face {
   width: 100%;
@@ -86,6 +87,7 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
   border-radius: 5px;
   cursor: pointer;
 }
+#kline-chart[data-empty="true"] { height: 0; min-height: 0; overflow: hidden; }
 #kline-chart {
   height: 590px;
   width: 100%;
@@ -99,8 +101,8 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
 }
 @media (max-width: 640px) {
   .intelligence-wall { width: calc(100% - 24px); padding-top: 24px; }
-  .watch-unit { flex-basis: 100%; }
-  .watch-face { max-width: 395px; margin-inline: auto; }
+  .watch-unit { flex-basis: min(45vw, 220px); width: min(45vw, 220px); }
+  .watch-face { max-width: 220px; margin-inline: auto; }
   .technical-indicators { margin-top: 8px; }
   #kline-chart { height: 470px; }
 }
