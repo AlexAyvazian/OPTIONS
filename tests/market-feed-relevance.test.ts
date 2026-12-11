@@ -24,8 +24,7 @@ describe("market intelligence wall source relevance", () => {
     expect(wall.items.filter(i => i.kind === "government").map(i => i.label)).toEqual([
       "Financial market structure and investor protection bill",
     ]);
-    expect(new URL(called).searchParams.get("sort")).toBe("updateDate desc");
-    expect(called).toContain("sort=updateDate+desc");
+    expect(new URL(called).searchParams.has("sort")).toBe(false);
     expect(new URL(called).searchParams.get("fromDateTime")).toContain("2026-11-");
   });
 
