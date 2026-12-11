@@ -1,6 +1,7 @@
 import type { Environment } from "../config/provider-runtime.js";
 import type { Clock, FetchLike } from "./types.js";
 import { createFredClient } from "./fred.js";
+import { ProviderHttpError } from "./http.js";
 
 export type ExtendedWallScope="fast"|"news"|"macro"|"daily";
 
@@ -99,7 +100,17 @@ async function jsonRequest(
     try{body=JSON.parse(text);}catch{body=text;}
   }
   if(!response.ok){
-    const detail=typeof body==="string"?body.slice(0,180):response.statusText;
+    const record=objectValue(body);
+    const problem=objectValue(record?.error);
+    const detail=(
+      textValue(problem?.message)
+      ??textValue(problem?.detail)
+      ??textValue(record?.message)
+      ??textValue(record?.error)
+      ??textValue(record?.detail)
+      ??(typeof body==="string"?body.slice(0,180):null)
+      ??response.statusText
+    )?.slice(0,180);
     throw new Error(source+" HTTP "+response.status+(detail?": "+detail:""));
   }
   return body;
@@ -418,9 +429,14 @@ async function blsCautious(
       if(!fredKey)throw error;
       try{
         items=await fredBlsFallback(fredKey,fetchImpl,now);
-      }catch{
-        // Do not invent a BLS value or expose any FRED key if both APIs fail.
-        throw error;
+      }catch(fredError){
+        // No fabricated figures. Include only the FRED status code, not its
+        // response body, which could echo the API key.
+        const status=fredError instanceof ProviderHttpError
+          ?fredError.status
+          :Number(/HTTP\s+(\d+)/.exec(fredError instanceof Error?fredError.message:"")?.[1]??NaN);
+        const code=Number.isFinite(status)?"FRED HTTP "+status:"FRED unavailable";
+        throw new Error((error instanceof Error?error.message:"BLS HTTP 429")+"; "+code+" fallback unavailable");
       }
     }
     if(items.length===0)throw new Error("BLS/FRED returned no usable series");
