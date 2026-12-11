@@ -279,3 +279,7 @@ h2 { font-size: clamp(24px, 2.2vw, 32px); }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Browser-verified overlap fixes: no additional container or frame. */
+.globe-intro { z-index: 10000; isolation: isolate; }
+#floating-dock { grid-column: 1 / -1; justify-self: center; position: static; bottom: auto; z-index: auto; margin: 0; padding: 12px 0; }
