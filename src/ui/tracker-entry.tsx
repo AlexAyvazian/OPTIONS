@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { createRoot } from "react-dom/client.js";
+import { createRoot } from "react-dom/client";
 import { Tracker, type Color } from "@tremor/react";
 import { FloatingDock } from "../../components/ui/floating-dock.js";
-import SwitchboardCard from "../../components/smoothui/switchboard-card.js";
+import SwitchboardCard from "../../components/smoothui/switchboard-card/index.js";
 import { Marquee } from "../../registry/magicui/marquee.js";
 import { AnimatedBeamDemo } from "../../registry/example/animated-beam-demo.js";
 import { ClientTweetCard } from "../../components/smoothui/tweet-card/client.js";
