@@ -10,7 +10,9 @@ describe("original chart examples (not arbitrary repurposed widgets)", () => {
     expect(html).toContain('id="chart-example-picker"');
     expect(examples).toContain('"/examples/tradingview/"');
     expect(examples).toContain('"/charts/echarts/"');
-    expect(examples).toContain("lightweight-charts@5.3.0");
+    expect(examples).toContain('import("/tradingview-engine.js")');
+    expect(read("src/ui/tradingview-engine.ts")).toContain('from "lightweight-charts"');
+    expect(JSON.parse(read("package.json")).dependencies["lightweight-charts"]).toBe("5.3.0");
     expect(examples).toContain("import(");
     expect(examples).not.toContain("<iframe");
   });
